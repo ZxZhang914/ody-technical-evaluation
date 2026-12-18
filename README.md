@@ -2,7 +2,7 @@
 
 Odyssey is a local ordering backend for multiple restaurants, with a React operations panel. The API prices a cart for ASAP pickup or delivery and rechecks the quote at checkout. Operators can manage settings and orders directly or review a change proposed by the assistant. **Only an authenticated operator can confirm a proposal.**
 
-The [requirements audit](AUDIT.md) maps each assignment requirement to code, tests and observed results. [Engineering notes](ENGINEERING.md) cover the design, tradeoffs, development history and remaining work.
+It implements the Odyssey backend and AI agent engineering assignment. The assignment text was provided separately and is not included in this repository. The [requirements audit](AUDIT.md) maps each assignment requirement to code, tests and observed results. [Engineering notes](ENGINEERING.md) cover the design, tradeoffs, development history and remaining work.
 
 ## Architecture
 

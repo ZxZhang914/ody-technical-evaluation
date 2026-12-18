@@ -38,32 +38,27 @@ The server takes the target version from a read in the current turn. It validate
 
 The server renders the reply from validated results. A failure ends the turn. The loop permits four serial model calls, detects repeats and sets a 30-second model deadline. Language interpretation can still be wrong. Review the target, amounts and action before confirming. There is no automatic recovery if a decision commits and its HTTP response is lost.
 
-## Human direction and coding-agent work
+## How I directed and verified coding-agent output
 
-The human reviewer approved each phase, confirmed the seven Phase 4 scenarios and requested an independent audit despite the passing suite. The reviewer limited changes to targeted fixes with regression tests, required clean verification without model credentials and approved Phase 5 based on the report. The coding agent implemented the application, selected the specific test techniques, ran the checks and prepared the evidence. The OpenAI model used by the application had a separate role. It selected tools during live evaluation.
+I split the work into five phases with acceptance criteria and approved each phase only after reviewing its verification report. A coding agent wrote the code, chose the specific test techniques and ran the checks. The OpenAI model inside the application is a separate component that selects tools at runtime.
+
+I set the main boundaries before implementation:
+
+- **Concurrent Updates as the challenge.** Agent proposals wait for human review, so another operator can change the target in the meantime. I wanted the selected challenge to protect that path. One version check covers manual settings edits, order actions and proposal confirmations alike.
+- **Proposals separate from execution.** The model may only read data or save a pending proposal. Confirmation goes through a separate authenticated route that calls the same service as a manual edit. I checked that the model's seven tools contain no confirm or reject operation, so it cannot approve its own action.
+- **Verification constraints.** Ordinary tests had to pass against an isolated database without model credentials. Phase 5 changes were limited to targeted fixes with regression tests.
 
 ### 1. Check a stale proposal against a later edit
 
-The operator reviewed and authorized three specific proposals in the additional Phase 4 browser run. One proposed raising Luna's delivery minimum from €22 to €26. The coding agent first set the minimum to €24 through the settings form, then attempted to confirm the older proposal in the panel and checked the result in PostgreSQL. The server returned `409 VERSION_CONFLICT`. The database retained €24 at version 2, and the proposal stayed pending at version 1. The reviewer confirmed the seven scenarios passed. The [phase log](PLAN.md#additional-browser-verification) records the run, and [A05](tests/agent/confirmation.test.ts) covers stale targets automatically.
+For an additional Phase 4 run, I designed seven browser scenarios with a live model and Chinese-language requests. One targeted the case the version check exists for. The assistant proposed raising Luna's delivery minimum from €22 to €26. As I specified, the coding agent first set the minimum to €24 through the settings form, acting as a second operator, and then tried to confirm the older proposal. The confirmation had to fail without touching the newer value. I authorized the three proposals in the run. The coding agent drove the panel and queried PostgreSQL, and I checked each response and query result against the expected state. The server returned `409 VERSION_CONFLICT`. The database kept €24 at version 2, and the proposal stayed pending at version 1. I approved Phase 4 after all seven scenarios passed. The [phase log](PLAN.md#additional-browser-verification) records the run, and [A05](tests/agent/confirmation.test.ts) covers stale targets automatically.
 
-### 2. Investigate expiry under contention
+### 2. Audit the suite after it passed
 
-The reviewer specifically requested scrutiny of stale proposals, transaction boundaries and concurrent confirmations. The coding agent found that the original 95 tests covered expiration at request entry but missed lock waits. It held a PostgreSQL lock, verified that a decision was blocked and advanced the injected clock to expiry. Both confirmation and rejection returned 200 in separate runs. The agent added [deadline checks](src/services/confirmation.ts) after potential waits and reran the [regression cases](tests/agent/confirmation.test.ts). Both now return 409. Independent database reads verify that the proposal, order and history remain unchanged.
+At the end of Phase 4, all 95 tests passed. I did not treat that as done. I asked for an independent review focused on stale proposals, transaction boundaries and concurrent confirmations, where a check at request entry can miss an interleaving. The review found that gap: expiry was checked when a decision started, not after it waited for a lock. The coding agent held a PostgreSQL lock, verified that a decision was blocked and advanced the injected clock to expiry. Both confirmation and rejection returned 200 in separate runs, so a decision could commit after its proposal expired. I kept the fix narrow: [deadline checks](src/services/confirmation.ts) after each potential wait, plus [regression cases](tests/agent/confirmation.test.ts). Both decisions now return 409. Independent database reads verify that the proposal, order and history remain unchanged. The same review found four smaller input and snapshot issues, listed in the [phase log](PLAN.md#13-phase-5-verification). The suite now has 100 tests.
 
 ## Development time
 
-The [phase log](PLAN.md#time-accounting) records **about 78 minutes across Phases 1–5**. This is a sum of approximate elapsed intervals that include coding-agent execution, automated checks and some waiting.
-
-| Interval | Approximate minutes | Included work |
-| --- | ---: | --- |
-| Phase 1 | 13 | Environment, schema, fixtures and runtime checks |
-| Phase 2 | 14 | Ordering, HTTP and concurrency tests |
-| Phase 3 | 19 | 15 minutes of implementation and checks, plus two follow-ups of about two minutes each |
-| Phase 4 | 17 | Panel and browser checks, including about ten minutes waiting for authorization while other checks ran |
-| Additional Phase 4 run | 2 | Estimate from local script and screenshot timestamps |
-| Phase 5 | 13 | Independent review, fixes, two clean installations and documentation |
-
-**Total human effort is unknown.** No separate time log measured human planning, direction, review or manual work. The 78 minutes exclude initial planning, gaps between reviews and final submission preparation. The plan originally estimated 6–8.5 hours. Git timestamps show when checkpoints were made and cannot establish hours worked.
+I spent **about 5 hours** in total on planning, directing the coding agent, reviewing each phase and manual testing. The coding agent's recorded execution time, including automated checks, was about 78 minutes across the five phases. The [phase log](PLAN.md#time-accounting) breaks that down by phase. The original plan estimated 6–8.5 hours.
 
 ## Limitations and unfinished work
 

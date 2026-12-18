@@ -1,6 +1,6 @@
 # Phase 5 requirements audit
 
-This audit compares the implementation with the [original assignment](backend_ai_agent_assignment_odyssey_v2.md) as of December 18, 2026. The baseline was the approved Phase 4 checkpoint `f2c1d2a`. Test identifiers below correspond to names in [tests/](tests/). Evidence refers to Phase 5 runs unless a previous phase is explicitly named. The [engineering notes](ENGINEERING.md) explain the policies.
+This audit compares the implementation with the original assignment, provided separately and not included in this repository, as of December 18, 2026. The baseline was the approved Phase 4 checkpoint `f2c1d2a`. Test identifiers below correspond to names in [tests/](tests/). Evidence refers to Phase 5 runs unless a previous phase is explicitly named. The [engineering notes](ENGINEERING.md) explain the policies.
 
 ## Setup, model and interface
 

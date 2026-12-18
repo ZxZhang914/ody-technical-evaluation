@@ -1,6 +1,6 @@
 # Odyssey restaurant ordering backend and AI operations assistant
 
-**All five phases are complete and approved.** This document records the original plan, acceptance criteria and results. The [assignment](backend_ai_agent_assignment_odyssey_v2.md) defines the requirements. The goal was to let a reviewer set up a clean database, place an order, inspect its history, review and confirm assistant proposals, and reproduce the tests independently within the assignment's one-to-two-day timebox.
+**All five phases are complete and approved.** This document records the original plan, acceptance criteria and results. The assignment, provided separately and not included in this repository, defines the requirements. The goal was to let a reviewer set up a clean database, place an order, inspect its history, review and confirm assistant proposals, and reproduce the tests independently within the assignment's one-to-two-day timebox.
 
 See the [README](README.md) for commands, the [requirements audit](AUDIT.md) for evidence by requirement and the [engineering notes](ENGINEERING.md) for decisions, human direction and time accounting.
 
@@ -140,26 +140,26 @@ A small adapter uses Worker `fetch` for OpenAI function calling. Only the server
 
 ## 8. Requirements and acceptance checks
 
-Line references point to the [assignment](backend_ai_agent_assignment_odyssey_v2.md). The IDs below identify tests and delivery checks. Phase 2 established HTTP and domain behavior. Phase 3 reused the rejection and authorization cases for the assistant. Tests compare structured outcomes, persisted rows and invariants without relying on exact assistant wording.
+Scenario names follow the verification table in section 4 of the assignment. The IDs below identify tests and delivery checks. Phase 2 established HTTP and domain behavior. Phase 3 reused the rejection and authorization cases for the assistant. Tests compare structured outcomes, persisted rows and invariants without relying on exact assistant wording.
 
 | Required scenario | Checks |
 | --- | --- |
-| Line 81. Rejection and accurate diagnosis | S01–S08, B01, A01 |
-| Line 82. Menu or settings change after a quote | B02, B03, B06, S09, S10 |
-| Line 83. One order on retry and a conflict for changed input | B04, B05 |
-| Line 84. Cross-restaurant requests and tools | I02, B07, A04 |
-| Line 85. Ambiguity, unconfirmed proposals and exact execution | A02–A05 |
-| Line 86. Honest tool failure reporting | A06 |
-| Lines 63–71. Concurrent Updates | C01, A05 |
+| Rejection and accurate diagnosis | S01–S08, B01, A01 |
+| Menu or settings change after a quote | B02, B03, B06, S09, S10 |
+| One order on retry and a conflict for changed input | B04, B05 |
+| Cross-restaurant requests and tools | I02, B07, A04 |
+| Ambiguity, unconfirmed proposals and exact execution | A02–A05 |
+| Honest tool failure reporting | A06 |
+| Advanced challenge: Concurrent Updates | C01, A05 |
 
-### Environment, data and contracts (lines 11–19, 73–77 and 90–92)
+### Environment, data and contracts (assignment: stack and setup, sections 1 and 4, deliverables)
 
 - [x] I01. Migrate an empty database and run setup twice. Check the two token mappings, distinct settings, customers, menu items, historical orders, snapshots and event counts.
 - [x] I02. Query PostgreSQL through the Worker and roll back a test write. Check that the database rejects negative amounts, invalid quantities, cross-restaurant foreign keys and duplicate events.
 - [x] I03. Refuse a missing or shared test database or an invalid test database name before migration or cleanup. Verify that the development data is unchanged. Repeat in Phase 5 as part of D03.
 - [x] I04. Check 16 business operations, authentication, the idempotency header, conflict responses, reproducible OpenAPI and Orval output, frontend types and the production build.
 
-### Ten restaurant settings (lines 21–36)
+### Ten restaurant settings (assignment section 1)
 
 The tests start with a controlled clock and an eligible basket. They vary the relevant settings, check quotes and first submissions, and inspect stored orders and history where applicable.
 
@@ -176,7 +176,7 @@ The tests start with a controlled clock and an eligible basket. They vary the re
 | S09 | `deliveryFeeCents` | Apply the fee once for delivery and zero times for pickup. Check snapshots and totals. |
 | S10 | `autoAccept` | Create accepted or pending orders with matching initial events. Existing order history remains unchanged. |
 
-### Ordering and concurrency (lines 38–47, 63–71 and 81–84)
+### Ordering and concurrency (assignment sections 1, 3 and 4)
 
 - [x] B01. Price a multi-item basket in integer cents. Reject empty carts, duplicate lines, nonpositive or fractional quantities, overflow, forged prices and unknown or unavailable items without creating orders or events.
 - [x] B02. After a price or delivery fee change, show both totals and require review. Verify that a fresh quote can succeed. Recheck availability, hours, minimums and method switches on submission.
@@ -187,7 +187,7 @@ The tests start with a controlled clock and an eligible basket. They vary the re
 - [x] B07. Exercise missing and invalid tokens, foreign resources, spoofed ownership, lists and nested references. Check responses for disclosure and verify the other restaurant's data remains unchanged.
 - [x] C01. Use separate connections to edit the same settings version or act on the same order version. One writer succeeds and the other receives an actionable 409. Check a single version increment, no extra events and the ability to retry after refreshing.
 
-### Assistant and confirmation (lines 49–61 and 81–88)
+### Assistant and confirmation (assignment sections 2 and 4)
 
 - [x] A01. Script the tool sequence and check real data for paused orders, disabled delivery, closed hours, no available items, one unavailable item, a missed minimum and multiple blockers. Include a healthy restaurant and a diagnosis without a basket.
 - [x] A02. Check that ambiguous requests such as “Change the minimum” and “Cancel that order” lead to clarification. Pending proposals, chat approval attempts, forged tools and instructions in stored free text must leave business data untouched.
@@ -196,7 +196,7 @@ The tests start with a controlled clock and an eligible basket. They vary the re
 - [x] A05. Reject stale confirmations after a manual edit. Race two confirmations and a confirmation against a rejection. Verify that a transaction failure or expiry during a lock wait rolls back both business data and the proposal decision.
 - [x] A06. Inject tool errors, provider timeouts, invalid arguments and repeated calls. Check visible failure reasons, call limits, absence of false success and exclusion of credentials and customer details from traces.
 
-### Reproducibility and asynchronous review (lines 3–15 and 73–101)
+### Reproducibility and asynchronous review (assignment: objective, stack and setup, section 4, deliverables)
 
 - [x] D01. Run `pnpm test` without model credentials. Use injected clocks, Hono requests, PostgreSQL and deterministic model calls. Migrate and reseed a dedicated test database, serialize files and coordinate competing connections with database locks.
 - [x] D02. Run `pnpm eval:live` with seeded fixtures and a real model. Display the proposed change and wait for explicit operator approval. Preserve [diagnosis](traces/diagnosis.json), [confirmed change](traces/confirmed-change.json) and [clarification](traces/clarification-or-failure.json) with the model ID, sanitized calls, outcomes and confirmation evidence. If credentials are unavailable, report the live check as unverified. Deterministic tests never produce these files.
@@ -278,4 +278,4 @@ The reviewer confirmed that all seven scenarios passed and approved Phase 4. Loc
 
 ### Time accounting
 
-The first four phases account for approximately 65 minutes. Phase 5 brings the sum of the recorded intervals to **about 78 minutes**, including the overlapping authorization wait in Phase 4. The estimates exclude initial planning, gaps between reviews and subsequent submission preparation. Human effort was not timed separately. The records do not establish total human hours. See [ENGINEERING.md](ENGINEERING.md) for the breakdown and the distinction between human review and coding-agent work.
+The first four phases account for approximately 65 minutes. Phase 5 brings the sum of the recorded intervals to **about 78 minutes**, including the overlapping authorization wait in Phase 4. These intervals cover coding-agent execution and automated checks. Total human effort, including planning, direction, review and manual testing, was about 5 hours. See [ENGINEERING.md](ENGINEERING.md) for how the work was directed and verified.
