@@ -1,6 +1,6 @@
 # Odyssey ordering
 
-Phase 1 provides a local Cloudflare Worker, PostgreSQL migrations, demo data and integration tests. The only application route at this stage is `GET /health`. See [PLAN.md](PLAN.md) for the remaining work.
+Phase 2 provides a local Cloudflare Worker, PostgreSQL migrations, two seeded restaurants and a [generated OpenAPI contract](contracts/openapi.json). The assistant and web panel are planned for later phases. See [PLAN.md](PLAN.md) for coverage.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ pnpm run setup
 pnpm dev:api
 ```
 
-In another terminal, run `curl -fsS http://127.0.0.1:8787/health`. A successful database query returns `{"ok":true}`. Wrangler runs the Worker locally and connects directly to PostgreSQL via its local Hyperdrive binding. The binding ID is a local placeholder.
+In another terminal, run `curl -fsS http://127.0.0.1:8787/health`. A successful database query returns `{"ok":true}`. Open [the running API contract](http://127.0.0.1:8787/openapi.json) to inspect the endpoints. The API has no homepage at `/`. Wrangler runs the Worker locally and connects directly to PostgreSQL via its local Hyperdrive binding. The binding ID is a local placeholder.
 
 On the first run, setup generates random local database passwords in an ignored `.env`. Keep this file while using the development volume. Setup waits for both databases, applies the checked-in migrations and seeds development data in one transaction. Rerunning setup preserves edits to existing restaurants.
 
@@ -35,6 +35,8 @@ pnpm test
 
 Persisted models live in [src/db/schema.ts](src/db/schema.ts). After a schema change, use `pnpm db:generate --name change_name`, review the generated SQL and metadata, then rerun setup.
 
+Run `pnpm openapi` to regenerate the API contract offline. Tests compare it to the running Worker. [Concurrency tests](tests/concurrency.test.ts) wait for PostgreSQL to report both blocked connections before releasing a write lock. The Worker suite also sends simultaneous HTTP requests. [Checkout tests](tests/checkout.test.ts) inject a failure on the final event insert and compare all business tables on a fresh connection. Use a test database account that owns the migrated tables.
+
 ## Demo data
 
 The public local demo identifiers in [src/demo.ts](src/demo.ts) map to different restaurants. They are unsuitable for a public deployment.
@@ -45,3 +47,41 @@ The public local demo identifiers in [src/demo.ts](src/demo.ts) map to different
 | `demo-luna` | Luna Night Café | 18:00–02:00 in New York, pickup only, automatic acceptance |
 
 Each restaurant has a customer, two available dishes or drinks, one unavailable dessert, a completed order and an active order with snapshot lines and status history.
+
+## Try the API
+
+The following Bash example uses Node 24 and curl with a freshly seeded Olive Kitchen. It creates one development order, replays the same submission, accepts it and reads its history.
+
+```bash
+base=http://127.0.0.1:8787/api
+auth='Authorization: Bearer demo-olive'
+json='Content-Type: application/json'
+curl -fsS -H "$auth" "$base/settings"
+curl -fsS -H "$auth" "$base/menu-items"
+curl -fsS -H "$auth" "$base/customers"
+quote=$(curl -fsS -H "$auth" -H "$json" "$base/quotes" -d '{
+  "customerId":"10000000-0000-4000-8000-000000000010",
+  "method":"delivery",
+  "items":[{"menuItemId":"10000000-0000-4000-8000-000000000020","quantity":2}]
+}')
+echo "$quote"
+qid=$(node -p 'JSON.parse(process.argv[1]).id' "$quote")
+key="Idempotency-Key: $qid"
+body="{\"quoteId\":\"$qid\"}"
+receipt=$(curl -fsS -H "$auth" -H "$json" -H "$key" "$base/orders" -d "$body")
+echo "$receipt"
+curl -fsS -H "$auth" -H "$json" -H "$key" "$base/orders" -d "$body"
+oid=$(node -p 'JSON.parse(process.argv[1]).orderId' "$receipt")
+curl -fsS -H "$auth" -H "$json" "$base/orders/$oid/actions" -d '{"action":"accept","expectedVersion":1}'
+curl -fsS -H "$auth" "$base/orders/$oid"
+```
+
+## Ordering rules and conflicts
+
+- The authenticated restaurant scopes every operation. Unavailable or missing credentials return 401. Cross-restaurant IDs are treated as missing. Lists contain only the current restaurant's records.
+- Use integer euro cents. A cart holds 1–100 distinct menu items with positive integer quantities. The minimum applies before fees. Only delivery incurs a fee.
+- ASAP fulfillment adds preparation minutes to the current instant, then evaluates that time in the restaurant's timezone. Each weekday uses a single half-open window, or `null` for closed. Set `00:00` to `24:00` for a full day. A window ending earlier than it opens continues into the next day. All seven days are required when replacing the schedule.
+- Quotes have no time limit and are single-use. Submission checks live eligibility, locks current settings and menu rows, then recalculates the total. A changed total returns `409 PRICE_CHANGED`. Get a fresh quote and review it. If the total is unchanged and the order is eligible, the latest item and fee snapshots are stored.
+- Retry a successful submission using the same restaurant, key, quote ID and note. It returns the original order ID even after closure. Reusing the key for different input returns `409 IDEMPOTENCY_CONFLICT`. A failed transaction releases its key.
+- Pending orders allow accept, reject or cancel. Accepted orders allow complete or cancel. The other statuses are terminal. Existing orders remain manageable after ordering is paused.
+- For settings, send `PATCH /api/settings` with `{"expectedVersion":1,"patch":{"deliveryFeeCents":350}}` using the version you read. Both settings and order actions use atomic version checks. On `409 VERSION_CONFLICT`, reload and review the change before retrying. Even edits to different fields of a settings record may conflict.
