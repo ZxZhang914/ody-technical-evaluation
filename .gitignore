@@ -1,0 +1,13 @@
+node_modules/
+.local/
+.wrangler/
+.env
+.env.*
+.dev.vars*
+*.dump
+*.sqlite*
+*.db
+pgdata/
+dist/
+coverage/
+*.log

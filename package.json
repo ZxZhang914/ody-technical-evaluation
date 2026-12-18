@@ -1,0 +1,37 @@
+{
+  "name": "ody-ordering",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "setup": "tsx scripts/start-db.ts && tsx scripts/setup.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:check": "drizzle-kit check",
+    "dev:api": "tsx scripts/dev.ts",
+    "smoke:worker": "vitest run tests/worker.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/zod-openapi": "^1",
+    "drizzle-orm": "^0.45.0",
+    "drizzle-zod": "^0.8.3",
+    "hono": "^4",
+    "pg": "^8.16.3",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/pg": "^8",
+    "drizzle-kit": "^0.31.0",
+    "tsx": "^4",
+    "typescript": "~5.9.3",
+    "vitest": "^4",
+    "wrangler": "^4"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "workerd"]
+  }
+}

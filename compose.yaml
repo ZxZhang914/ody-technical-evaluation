@@ -1,0 +1,29 @@
+name: ody
+x-postgres: &postgres
+  image: postgres:17.12-alpine
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 2s
+    timeout: 3s
+    retries: 15
+
+services:
+  db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: ody_dev
+      POSTGRES_USER: ody_dev
+      POSTGRES_PASSWORD: ${ODY_DEV_PASSWORD:?Run pnpm run setup}
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["dev-data:/var/lib/postgresql/data"]
+  db-test:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: ody_test
+      POSTGRES_USER: ody_test
+      POSTGRES_PASSWORD: ${ODY_TEST_PASSWORD:?Run pnpm run setup}
+    ports: ["127.0.0.1:55433:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]
+
+volumes:
+  dev-data:
