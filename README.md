@@ -1,6 +1,6 @@
 # Odyssey ordering
 
-Phase 3 provides a local Cloudflare Worker, PostgreSQL migrations, two seeded restaurants, the operations assistant and a [generated OpenAPI contract](contracts/openapi.json). The web panel is planned for Phase 4. See [PLAN.md](PLAN.md) for coverage.
+Run a React operations panel, a Cloudflare Worker and two seeded restaurants on PostgreSQL. The panel uses the [Orval fetch client](web/src/generated/ordering.ts) generated from the [OpenAPI contract](contracts/openapi.json). See [PLAN.md](PLAN.md) for verification coverage.
 
 ## Run locally
 
@@ -12,7 +12,15 @@ pnpm run setup
 pnpm dev:api
 ```
 
-In another terminal, run `curl -fsS http://127.0.0.1:8787/health`. A successful database query returns `{"ok":true}`. Open [the running API contract](http://127.0.0.1:8787/openapi.json) to inspect the endpoints. The API has no homepage at `/`. Wrangler runs the Worker locally and connects directly to PostgreSQL via its local Hyperdrive binding. The binding ID is a local placeholder.
+Leave the Worker running. In a second terminal in the same directory, start the panel.
+
+```sh
+pnpm dev:web
+```
+
+Open **[the panel at http://127.0.0.1:5173](http://127.0.0.1:5173)**. Vite proxies `/api` to port 8787. The [health check](http://127.0.0.1:8787/health) returns `{"ok":true}` when PostgreSQL is reachable. Port 8787 serves the [API contract](http://127.0.0.1:8787/openapi.json) and returns 404 at `/`. Wrangler connects directly to PostgreSQL via its local Hyperdrive binding. The binding ID is a local placeholder.
+
+For live chat, set `OPENAI_API_KEY` and `OPENAI_MODEL` in the ignored project-root `.dev.vars` before starting the Worker. Restart the Worker after changes. Keep these variables out of `web/` and never use a `VITE_` prefix for secrets.
 
 On the first run, setup generates random local database passwords in an ignored `.env`. Keep this file while using the development volume. Setup waits for both databases, applies the checked-in migrations and seeds development data in one transaction. Rerunning setup preserves edits to existing restaurants.
 
@@ -29,6 +37,8 @@ Use `docker compose down` to stop the containers. Run `pnpm run setup` to restar
 pnpm typecheck
 pnpm db:check
 pnpm test
+pnpm generate
+pnpm build:web
 ```
 
 **The integration suite resets the test database's restaurant tables and dependent rows.** It checks the configured database name and the live connection before resetting fixtures. Tests use real PostgreSQL. `pnpm smoke:worker` runs just the local Workers runtime check, including a rolled-back write on the test database.
@@ -37,7 +47,9 @@ Persisted models live in [src/db/schema.ts](src/db/schema.ts). After a schema ch
 
 Run `pnpm openapi` to regenerate the API contract offline. Tests compare it to the running Worker. [Concurrency tests](tests/concurrency.test.ts) wait for PostgreSQL to report both blocked connections before releasing a write lock. The Worker suite also sends simultaneous HTTP requests. [Checkout tests](tests/checkout.test.ts) inject a failure on the final event insert and compare all business tables on a fresh connection. Use a test database account that owns the migrated tables.
 
-## Demo data
+Run `pnpm generate` after API changes to export OpenAPI and regenerate the checked-in client. The production build goes to `web/dist` and expects a same-origin `/api` reverse proxy.
+
+## Demo credentials and panel
 
 The public local demo identifiers in [src/demo.ts](src/demo.ts) map to different restaurants. They are unsuitable for a public deployment.
 
@@ -47,6 +59,12 @@ The public local demo identifiers in [src/demo.ts](src/demo.ts) map to different
 | `demo-luna` | Luna Night Café | 18:00–02:00 in New York, pickup only, automatic acceptance |
 
 Each restaurant has a customer, two available dishes or drinks, one unavailable dessert, a completed order and an active order with snapshot lines and status history.
+
+Choose a restaurant in the header to use its demo bearer automatically. Switching clears the local conversation, pending proposal cards and previously displayed data. Persisted proposals remain scoped to the original restaurant and operator until decided or expired.
+
+1. In **Settings**, save before leaving the view. Prices use euros and hours use local 24-hour time. Toggle a day off to close it. For a conflict, open two tabs, edit the same version and save each in turn. Use **Reload latest** in the second tab and review before reapplying changes.
+2. In **Orders**, inspect the item prices captured at purchase, available actions and history. Use **Copy ID** to include a full UUID in an assistant request. Order and proposal timestamps use the browser timezone.
+3. In **AI Assistant**, select an example and press **Send**. Expand **Tool trace** to inspect the calls. Review the original and proposed values before **Confirm** or **Reject**. To test a stale proposal, change settings manually after generating a settings proposal, then return to the same conversation and try confirming it. The saved manual change must survive.
 
 ## Try the API
 

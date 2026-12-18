@@ -4,36 +4,53 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.34.10",
-  "engines": { "node": ">=24 <25" },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "setup": "tsx scripts/start-db.ts && tsx scripts/setup.ts",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "dev:api": "tsx scripts/dev.ts",
+    "dev:web": "vite web",
+    "build:web": "vite build web",
+    "generate": "pnpm openapi && orval",
     "openapi": "node --import tsx scripts/openapi.ts",
     "eval:live": "node --import tsx scripts/eval-live.ts",
     "smoke:worker": "vitest run tests/worker.test.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p web",
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
     "@hono/zod-openapi": "^1",
     "drizzle-orm": "^0.45.0",
     "drizzle-zod": "^0.8.3",
     "hono": "^4",
+    "lucide-react": "^0.577.0",
     "pg": "^8.16.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4"
   },
   "devDependencies": {
     "@types/node": "^24",
     "@types/pg": "^8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
     "drizzle-kit": "^0.31.0",
+    "orval": "^8.54.0",
     "tsx": "^4",
     "typescript": "~5.9.3",
+    "vite": "^7.3.8",
     "vitest": "^4",
     "wrangler": "^4"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "workerd"]
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd"
+    ]
   }
 }
