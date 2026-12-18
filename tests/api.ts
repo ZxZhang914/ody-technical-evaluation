@@ -1,4 +1,5 @@
 import { expect } from 'vitest'
+import type { Model } from '../src/agent/provider'
 import { createApp } from '../src/index'
 import { testDatabaseUrl } from '../scripts/env'
 import * as schema from '../src/db/schema'
@@ -26,8 +27,8 @@ export const lunaBasket = {
   customerId: ids.lunaCustomer, method: 'pickup', items: [{ menuItemId: ids.toast, quantity: 1 }],
 }
 
-export function api(clock = () => new Date('2025-01-17T03:00:00Z')) {
-  const app = createApp(clock)
+export function api(clock = () => new Date('2025-01-17T03:00:00Z'), model?: Model) {
+  const app = createApp(clock, model)
   const env = { HYPERDRIVE: { connectionString: testDatabaseUrl() } }
 
   async function request(method: string, path: string, body?: unknown, key?: string, token = 'demo-olive') {

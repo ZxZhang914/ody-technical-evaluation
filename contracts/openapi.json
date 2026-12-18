@@ -664,6 +664,598 @@
             ]
           }
         ]
+      },
+      "AgentReply": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "diagnosed",
+              "inspected",
+              "needs_confirmation",
+              "needs_clarification",
+              "failed"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/Proposal"
+          },
+          "trace": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolTrace"
+            }
+          }
+        },
+        "required": [
+          "outcome",
+          "message",
+          "trace"
+        ]
+      },
+      "Proposal": {
+        "type": "object",
+        "properties": {
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "targetVersion": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "operation": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "settings"
+                    ]
+                  },
+                  "before": {
+                    "type": "object",
+                    "properties": {
+                      "acceptingOrders": {
+                        "type": "boolean"
+                      },
+                      "pickupEnabled": {
+                        "type": "boolean"
+                      },
+                      "deliveryEnabled": {
+                        "type": "boolean"
+                      },
+                      "timezone": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "weeklyHours": {
+                        "type": "object",
+                        "properties": {
+                          "mon": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "tue": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "wed": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "thu": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "fri": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "sat": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "sun": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "mon",
+                          "tue",
+                          "wed",
+                          "thu",
+                          "fri",
+                          "sat",
+                          "sun"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "preparationMinutes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "pickupMinimumCents": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "deliveryMinimumCents": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "deliveryFeeCents": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "autoAccept": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "patch": {
+                    "type": "object",
+                    "properties": {
+                      "acceptingOrders": {
+                        "type": "boolean"
+                      },
+                      "pickupEnabled": {
+                        "type": "boolean"
+                      },
+                      "deliveryEnabled": {
+                        "type": "boolean"
+                      },
+                      "timezone": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "weeklyHours": {
+                        "type": "object",
+                        "properties": {
+                          "mon": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "tue": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "wed": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "thu": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "fri": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "sat": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "sun": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "open": {
+                                "type": "string",
+                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "close": {
+                                "type": "string",
+                                "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "mon",
+                          "tue",
+                          "wed",
+                          "thu",
+                          "fri",
+                          "sat",
+                          "sun"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "preparationMinutes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "pickupMinimumCents": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "deliveryMinimumCents": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "deliveryFeeCents": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "autoAccept": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "before",
+                  "patch"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "order_action"
+                    ]
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject",
+                      "cancel",
+                      "complete"
+                    ]
+                  },
+                  "before": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "accepted",
+                      "completed",
+                      "rejected",
+                      "cancelled"
+                    ]
+                  },
+                  "after": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "accepted",
+                      "completed",
+                      "rejected",
+                      "cancelled"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "action",
+                  "before",
+                  "after"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "rejected"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "restaurantId",
+          "id",
+          "orderId",
+          "targetVersion",
+          "operation",
+          "status",
+          "version",
+          "expiresAt"
+        ]
+      },
+      "ToolTrace": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "args": {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            }
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            }
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "DecisionReceipt": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "rejected"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 2147483647
+          },
+          "resourceVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "proposalId",
+          "status",
+          "version"
+        ]
       }
     },
     "parameters": {}
@@ -2059,6 +2651,369 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict. Review the error code and refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Business rule violation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/chat": {
+      "post": {
+        "operationId": "chat",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Business rule violation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Model not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/proposals/{id}/confirm": {
+      "post": {
+        "operationId": "confirmProposal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict. Review the error code and refresh before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Business rule violation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/proposals/{id}/reject": {
+      "post": {
+        "operationId": "rejectProposal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionReceipt"
                 }
               }
             }

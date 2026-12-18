@@ -3,6 +3,7 @@ node_modules/
 .wrangler/
 .env
 .env.*
+.dev.var
 .dev.vars*
 *.dump
 *.sqlite*

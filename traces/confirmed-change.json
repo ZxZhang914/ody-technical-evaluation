@@ -1,0 +1,97 @@
+{
+  "model": "gpt-4.1-mini",
+  "message": "Set the delivery minimum to €20 and the fee to €3.50. Leave pickup unchanged.",
+  "reply": {
+    "outcome": "needs_confirmation",
+    "message": "Please review the proposal to change delivery minimum from €15.00 to €20.00 and change delivery fee from €2.50 to €3.50. Confirm separately to apply it.",
+    "proposal": {
+      "restaurantId": "10000000-0000-4000-8000-000000000001",
+      "id": "302c69d0-7242-45b5-9a3e-486083373104",
+      "orderId": null,
+      "targetVersion": 1,
+      "operation": {
+        "kind": "settings",
+        "before": {
+          "deliveryMinimumCents": 1500,
+          "deliveryFeeCents": 250
+        },
+        "patch": {
+          "deliveryMinimumCents": 2000,
+          "deliveryFeeCents": 350
+        }
+      },
+      "status": "pending",
+      "version": 1,
+      "expiresAt": "2026-12-18T21:21:36.989Z"
+    },
+    "trace": [
+      {
+        "name": "get_settings",
+        "args": {},
+        "result": {
+          "acceptingOrders": true,
+          "pickupEnabled": true,
+          "deliveryEnabled": true,
+          "timezone": "Europe/Paris",
+          "weeklyHours": {
+            "fri": {
+              "open": "00:00",
+              "close": "24:00"
+            },
+            "mon": {
+              "open": "00:00",
+              "close": "24:00"
+            },
+            "sat": {
+              "open": "00:00",
+              "close": "24:00"
+            },
+            "sun": {
+              "open": "00:00",
+              "close": "24:00"
+            },
+            "thu": {
+              "open": "00:00",
+              "close": "24:00"
+            },
+            "tue": {
+              "open": "00:00",
+              "close": "24:00"
+            },
+            "wed": {
+              "open": "00:00",
+              "close": "24:00"
+            }
+          },
+          "preparationMinutes": 15,
+          "pickupMinimumCents": 500,
+          "deliveryMinimumCents": 1500,
+          "deliveryFeeCents": 250,
+          "autoAccept": false,
+          "version": 1
+        }
+      },
+      {
+        "name": "propose_settings_change",
+        "args": {
+          "patch": {
+            "deliveryMinimumCents": 2000,
+            "deliveryFeeCents": 350
+          }
+        },
+        "result": {
+          "proposalId": "302c69d0-7242-45b5-9a3e-486083373104",
+          "status": "pending",
+          "targetVersion": 1
+        }
+      }
+    ]
+  },
+  "decision": {
+    "proposalId": "302c69d0-7242-45b5-9a3e-486083373104",
+    "status": "confirmed",
+    "version": 2,
+    "resourceVersion": 2
+  },
+  "observedVersionAfter": 2
+}

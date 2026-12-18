@@ -11,6 +11,7 @@
     "db:check": "drizzle-kit check",
     "dev:api": "tsx scripts/dev.ts",
     "openapi": "node --import tsx scripts/openapi.ts",
+    "eval:live": "node --import tsx scripts/eval-live.ts",
     "smoke:worker": "vitest run tests/worker.test.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

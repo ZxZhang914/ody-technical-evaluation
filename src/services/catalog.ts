@@ -16,11 +16,16 @@ export async function getSettings({ db, actor }: ServiceContext, lockForPricing 
   return row ?? notFound('Settings')
 }
 
+export function validateSettingsChange(current: typeof restaurantSettings.$inferSelect, patch: z.infer<typeof settingsPatch>) {
+  const changes = settingsPatch.parse(patch)
+  settingsInsertSchema.parse({ ...current, ...changes })
+  return changes
+}
+
 export async function changeSettings(ctx: ServiceContext, expectedVersion: number, patch: z.infer<typeof settingsPatch>) {
   const current = await getSettings(ctx)
   if (current.version !== expectedVersion) versionConflict(current.version)
-  const changes = settingsPatch.parse(patch)
-  settingsInsertSchema.parse({ ...current, ...changes })
+  const changes = validateSettingsChange(current, patch)
   // A single compare-and-swap also works inside a caller's transaction.
   const [updated] = await ctx.db.update(restaurantSettings).set({
     ...changes, updatedAt: ctx.now(), version: sql`${restaurantSettings.version} + 1`,

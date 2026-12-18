@@ -1,10 +1,10 @@
 # Odyssey ordering
 
-Phase 2 provides a local Cloudflare Worker, PostgreSQL migrations, two seeded restaurants and a [generated OpenAPI contract](contracts/openapi.json). The assistant and web panel are planned for later phases. See [PLAN.md](PLAN.md) for coverage.
+Phase 3 provides a local Cloudflare Worker, PostgreSQL migrations, two seeded restaurants, the operations assistant and a [generated OpenAPI contract](contracts/openapi.json). The web panel is planned for Phase 4. See [PLAN.md](PLAN.md) for coverage.
 
 ## Run locally
 
-Use Node 24, pnpm 10 and Docker with Compose v2. The tested Node and pnpm versions are in `.node-version` and `package.json`. No Cloudflare account or model key is needed.
+Use Node 24, pnpm 10 and Docker with Compose v2. The tested Node and pnpm versions are in `.node-version` and `package.json`. Local setup and ordinary tests need no Cloudflare account or model key.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -85,3 +85,27 @@ curl -fsS -H "$auth" "$base/orders/$oid"
 - Retry a successful submission using the same restaurant, key, quote ID and note. It returns the original order ID even after closure. Reusing the key for different input returns `409 IDEMPOTENCY_CONFLICT`. A failed transaction releases its key.
 - Pending orders allow accept, reject or cancel. Accepted orders allow complete or cancel. The other statuses are terminal. Existing orders remain manageable after ordering is paused.
 - For settings, send `PATCH /api/settings` with `{"expectedVersion":1,"patch":{"deliveryFeeCents":350}}` using the version you read. Both settings and order actions use atomic version checks. On `409 VERSION_CONFLICT`, reload and review the change before retrying. Even edits to different fields of a settings record may conflict.
+
+## Operations assistant
+
+Set `OPENAI_API_KEY` and `OPENAI_MODEL` in the ignored root `.dev.vars` and restart `pnpm dev:api`. Use an OpenAI model that supports [Chat Completions function calling](https://developers.openai.com/api/docs/guides/function-calling). Without configuration, chat returns `503 MODEL_UNCONFIGURED`. Other operations, including operator decisions on saved proposals, work independently.
+
+Send one self-contained message per turn. Include an order UUID for order operations. For example, use the following request to preview a change.
+
+```bash
+curl -fsS http://127.0.0.1:8787/api/agent/chat \
+  -H 'Authorization: Bearer demo-olive' -H 'Content-Type: application/json' \
+  -d '{"message":"Set the delivery minimum to €20 and the fee to €3.50. Leave pickup unchanged."}'
+```
+
+Inspect the response's `outcome`, `message` and `trace`. A `needs_confirmation` response includes the server's proposed operation and previous values. Review the target and all fields. To approve, send a separate authenticated `POST /api/agent/proposals/{id}/confirm` with only `{"expectedVersion":1}`, using the returned **proposal** version. To decline, use `/reject` instead. Neither endpoint accepts replacement parameters. Chat text cannot authorize execution.
+
+The seven tools cover diagnosis, two reads, two proposal types, reporting the last read and asking a clarifying question. The model chooses functions, and the server validates arguments and renders each outcome. Stored notes, descriptions, names and customer details are excluded from model context. Tool failures end the turn with `outcome: failed` and a sanitized error. Each turn has up to four serial calls, repeat detection and a 30-second model deadline.
+
+Proposals expire after ten minutes. The operator and restaurant come from the original authenticated context. The stored target version comes from an actual read in the same turn. Confirmation conditionally changes the proposal status and executes the stored action in one transaction. Stale targets require a new proposal. Repeated, expired or competing decisions return 409. The public demo tokens represent one operator per restaurant.
+
+### Live evaluation
+
+`pnpm eval:live` uses the same provider and Hono routes, resets the isolated test database and sends seeded scenarios to OpenAI. Run it separately from `pnpm test`. Review the printed proposal and type `CONFIRM` only if the stated change is correct. The script checks the resulting settings and records validated, sanitized results in `traces/diagnosis.json`, `traces/clarification-or-failure.json` and `traces/confirmed-change.json`. Each records the configured model ID. Only successful live checks produce files.
+
+On 2026-12-18, `gpt-4.1-mini` passed the [diagnosis](traces/diagnosis.json) and [clarification](traces/clarification-or-failure.json) checks and proposed the two requested settings changes. After explicit operator approval, the script verified the [confirmed change](traces/confirmed-change.json) against the persisted settings. Only the delivery minimum and fee changed, along with the version and update time. The [deterministic tests](tests/agent/) use injected model calls with PostgreSQL and never generate live traces.

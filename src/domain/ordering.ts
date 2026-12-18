@@ -42,7 +42,7 @@ export function orderingBlockers(settings: Settings, method: Method, now: Date) 
   return { blockers, fulfillmentAt, minimumCents }
 }
 
-export function priceOrder(
+export function assessCart(
   settings: Settings, method: Method, menu: MenuItem[], cart: CartItem[], now: Date,
 ) {
   if (!cart.length) throw new DomainError('EMPTY_CART', 'Select at least one item.')
@@ -73,10 +73,18 @@ export function priceOrder(
   if (subtotalCents < minimumCents) {
     blockers.push({ code: 'MINIMUM_NOT_MET', message: 'Item subtotal is below the minimum.' })
   }
+  return { blockers, minimumCents, method, items, subtotalCents, feeCents, totalCents, fulfillmentAt }
+}
+
+export function priceOrder(
+  settings: Settings, method: Method, menu: MenuItem[], cart: CartItem[], now: Date,
+) {
+  const { blockers, minimumCents, ...priced } = assessCart(settings, method, menu, cart, now)
   if (blockers[0]) {
     throw new DomainError(blockers[0].code, blockers[0].message, {
-      blockers, minimumCents, subtotalCents, fulfillmentAt, timezone: settings.timezone,
+      blockers, minimumCents, subtotalCents: priced.subtotalCents,
+      fulfillmentAt: priced.fulfillmentAt, timezone: settings.timezone,
     })
   }
-  return { method, items, subtotalCents, feeCents, totalCents, fulfillmentAt }
+  return priced
 }

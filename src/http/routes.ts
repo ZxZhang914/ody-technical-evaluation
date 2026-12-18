@@ -1,13 +1,16 @@
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi'
+import { openAI, type Model } from '../agent/provider'
+import { runAgent } from '../agent/run'
 import { itemPatch, newCustomer, newItem } from '../db/validation'
 import * as catalog from '../services/catalog'
 import { createQuote, submitOrder } from '../services/checkout'
+import { decideProposal } from '../services/confirmation'
 import type { ServiceContext } from '../services/context'
 import { applyAction, getOrder, listOrders } from '../services/orders'
 import * as s from './schemas'
 
 export type Env = {
-  Bindings: { HYPERDRIVE: { connectionString: string } }
+  Bindings: { HYPERDRIVE: { connectionString: string }; OPENAI_API_KEY?: string; OPENAI_MODEL?: string }
   Variables: { service: ServiceContext }
 }
 
@@ -23,7 +26,7 @@ const writeErrors = {
 }
 const conflict = json(s.error, 'Conflict. Review the error code and refresh before retrying.')
 
-export function registerRoutes(app: OpenAPIHono<Env>) {
+export function registerRoutes(app: OpenAPIHono<Env>, testModel?: Model) {
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', { type: 'http', scheme: 'bearer' })
   const security = [{ bearerAuth: [] }]
 
@@ -107,4 +110,29 @@ export function registerRoutes(app: OpenAPIHono<Env>) {
     const { action, expectedVersion } = c.req.valid('json')
     return c.json(await applyAction(c.var.service, c.req.valid('param').id, action, expectedVersion), 200)
   })
+
+  app.openapi(createRoute({
+    method: 'post', path: '/api/agent/chat', operationId: 'chat', security,
+    request: { body: body(s.chat) },
+    responses: { 200: json(s.agentReply), ...writeErrors, 503: json(s.error, 'Model not configured') },
+  }), async c => {
+    const { OPENAI_API_KEY: key, OPENAI_MODEL: model } = c.env
+    const provider = testModel ?? (key && model ? openAI(key, model) : undefined)
+    if (!provider) {
+      return c.json({ code: 'MODEL_UNCONFIGURED', message: 'Configure OPENAI_API_KEY and OPENAI_MODEL.' }, 503)
+    }
+    return c.json(await runAgent(c.var.service, c.req.valid('json').message, provider), 200)
+  })
+
+  for (const decision of ['confirm', 'reject'] as const) {
+    app.openapi(createRoute({
+      method: 'post', path: `/api/agent/proposals/{id}/${decision}`, operationId: decision + 'Proposal', security,
+      request: { params: s.params, body: body(s.decision) },
+      responses: { 200: json(s.decisionReceipt), ...writeErrors, 409: conflict },
+    }), async c => {
+      const result = await decideProposal(c.var.service, c.req.valid('param').id,
+        c.req.valid('json').expectedVersion, decision === 'confirm' ? 'confirmed' : 'rejected')
+      return c.json(result, 200)
+    })
+  }
 }

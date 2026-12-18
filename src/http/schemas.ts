@@ -1,24 +1,16 @@
 import { z } from '@hono/zod-openapi'
 import { createSelectSchema } from 'drizzle-zod'
+import { operationSchema } from '../agent/proposals'
 import {
-  customers, eventAction, fulfillmentMethod, menuItems, orderEvents, orderItems,
+  agentProposals, customers, menuItems, orderEvents, orderItems,
   orders, orderStatus, quotes, restaurants, restaurantSettings,
 } from '../db/schema'
-import { pgMax, settingsPatch, textField, weeklyHoursSchema } from '../db/validation'
+import { action, expectedVersion, settingsPatch, textField, uuid, weeklyHoursSchema } from '../db/validation'
+export { cart } from '../db/validation'
 
-const uuid = z.uuid().toLowerCase()
 const timestamp = z.iso.datetime()
-const expectedVersion = z.int().positive().max(pgMax)
-const action = z.enum(eventAction.enumValues).exclude(['create'])
 export const params = z.object({ id: uuid })
 export const settingsChange = z.strictObject({ expectedVersion, patch: settingsPatch })
-export const cart = z.strictObject({
-  customerId: uuid,
-  method: z.enum(fulfillmentMethod.enumValues),
-  items: z.array(z.strictObject({
-    menuItemId: uuid, quantity: z.int().positive().max(pgMax),
-  })).min(1).max(100),
-})
 export const submission = z.strictObject({ quoteId: uuid, note: textField.optional() })
 export const keyHeader = z.object({ 'Idempotency-Key': z.string().regex(/^[!-~]{1,128}$/) })
 export const filters = z.strictObject({
@@ -48,3 +40,20 @@ export const detail = order.extend({
 export const error = z.object({
   code: z.string(), message: z.string(), details: z.record(z.string(), z.unknown()).optional(),
 }).openapi('ApiError')
+
+export const chat = z.strictObject({ message: textField.trim().min(1) })
+export const decision = z.strictObject({ expectedVersion })
+const proposal = createSelectSchema(agentProposals, { operation: operationSchema, expiresAt: timestamp })
+  .omit({ kind: true, operatorId: true, createdAt: true }).openapi('Proposal')
+const toolTrace = z.object({
+  name: z.string(), args: z.record(z.string(), z.unknown()).optional(),
+  result: z.record(z.string(), z.unknown()).optional(), error: error.optional(),
+}).openapi('ToolTrace')
+export const agentReply = z.object({
+  outcome: z.enum(['diagnosed', 'inspected', 'needs_confirmation', 'needs_clarification', 'failed']),
+  code: z.string().optional(), message: z.string(), proposal: proposal.optional(), trace: toolTrace.array(),
+}).openapi('AgentReply')
+export const decisionReceipt = z.object({
+  proposalId: uuid, status: z.enum(['confirmed', 'rejected']), version: expectedVersion,
+  resourceVersion: expectedVersion.optional(),
+}).openapi('DecisionReceipt')

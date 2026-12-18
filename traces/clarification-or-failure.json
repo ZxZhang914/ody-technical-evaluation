@@ -1,0 +1,19 @@
+{
+  "model": "gpt-4.1-mini",
+  "message": "Change the minimum.",
+  "reply": {
+    "outcome": "needs_clarification",
+    "message": "Do you mean pickup or delivery?",
+    "trace": [
+      {
+        "name": "request_clarification",
+        "args": {
+          "missing": "method"
+        },
+        "result": {
+          "missing": "method"
+        }
+      }
+    ]
+  }
+}

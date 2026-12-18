@@ -14,8 +14,11 @@ test('I04 · published OpenAPI matches the Hono routes and covers authorization,
   expect(JSON.parse(JSON.stringify(spec))).toEqual(published)
   expect(spec.components?.securitySchemes?.bearerAuth).toMatchObject({ type: 'http', scheme: 'bearer' })
   const operations = Object.values(spec.paths).flatMap(path => [path?.get, path?.post, path?.patch].filter(Boolean))
-  expect(operations).toHaveLength(13)
-  expect(new Set(operations.map(op => op!.operationId)).size).toBe(13)
+  expect(operations).toHaveLength(16)
+  expect(new Set(operations.map(op => op!.operationId)).size).toBe(16)
+  expect(operations.filter(op => !['chat', 'confirmProposal', 'rejectProposal'].includes(op!.operationId!))).toHaveLength(13)
+  expect(spec.paths['/api/agent/proposals/{id}/confirm']?.post?.responses[409]).toBeDefined()
+  expect(spec.paths['/api/agent/proposals/{id}/reject']?.post?.responses[409]).toBeDefined()
   for (const op of operations) {
     expect(op!.security).toEqual([{ bearerAuth: [] }])
     expect(op!.responses[401]).toBeDefined()

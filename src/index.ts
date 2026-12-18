@@ -1,15 +1,16 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi'
 import { sql } from 'drizzle-orm'
 import { HTTPException } from 'hono/http-exception'
+import type { Model } from './agent/provider'
 import { withDatabase } from './db/client'
 import { demoOperator } from './demo'
 import { DomainError } from './domain/errors'
 import { registerRoutes, type Env } from './http/routes'
 
 export const apiSpec = { openapi: '3.0.3', info: { title: 'Odyssey ordering', version: '1.0.0' } }
-const conflicts = new Set(['VERSION_CONFLICT', 'IDEMPOTENCY_CONFLICT', 'PRICE_CHANGED', 'QUOTE_ALREADY_USED'])
+const conflicts = new Set(['VERSION_CONFLICT', 'IDEMPOTENCY_CONFLICT', 'PRICE_CHANGED', 'QUOTE_ALREADY_USED', 'PROPOSAL_CONFLICT'])
 
-export function createApp(now: () => Date = () => new Date()) {
+export function createApp(now: () => Date = () => new Date(), testModel?: Model) {
   const app = new OpenAPIHono<Env>({
     defaultHook(result) {
       if (!result.success) throw result.error
@@ -57,7 +58,7 @@ export function createApp(now: () => Date = () => new Date()) {
     })
   })
 
-  registerRoutes(app)
+  registerRoutes(app, testModel)
   app.doc('/openapi.json', apiSpec)
   return app
 }

@@ -1,8 +1,18 @@
 import { createInsertSchema } from 'drizzle-zod'
 import { z } from 'zod'
-import { customers, menuItems, restaurantSettings } from './schema'
+import { customers, eventAction, fulfillmentMethod, menuItems, restaurantSettings } from './schema'
 
 export const pgMax = 2_147_483_647
+export const uuid = z.uuid().toLowerCase()
+export const expectedVersion = z.int().positive().max(pgMax)
+export const action = z.enum(eventAction.enumValues).exclude(['create'])
+export const cart = z.strictObject({
+  customerId: uuid,
+  method: z.enum(fulfillmentMethod.enumValues),
+  items: z.array(z.strictObject({
+    menuItemId: uuid, quantity: z.int().positive().max(pgMax),
+  })).min(1).max(100),
+})
 const nonnegative = z.int().min(0).max(pgMax)
 const windowSchema = z.strictObject({
   open: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),

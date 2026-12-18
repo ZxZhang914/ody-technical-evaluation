@@ -1,29 +1,11 @@
-import { sql, type SQL } from 'drizzle-orm'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { sql } from 'drizzle-orm'
+import { beforeEach, expect, test } from 'vitest'
 import { olive } from '../src/demo'
 import { api, ids, state } from './api'
-import { resetTestDatabase, withTestDb } from './database'
+import { contend } from './contend'
+import { resetTestDatabase } from './database'
 
 beforeEach(resetTestDatabase)
-
-// A third connection holds back the actual SQL writes. Observe distinct waiting
-// backends before releasing the barrier, so this cannot pass with sequential requests.
-async function contend<T>(lock: SQL, operations: (() => Promise<T>)[]) {
-  let requests: Promise<T[]> | undefined
-  await withTestDb(db => db.transaction(async tx => {
-    await tx.execute(lock)
-    requests = Promise.all(operations.map(start => start()))
-    await vi.waitFor(async () => {
-      const { rows } = await tx.execute(sql`
-        select count(distinct pid)::int as waiting
-        from pg_locks
-        where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
-      `)
-      expect(rows[0]?.waiting).toBe(operations.length)
-    }, { timeout: 3000, interval: 15 })
-  }))
-  return requests!
-}
 
 test('C01 · two settings updates reach the same version and only one patch commits', async () => {
   const { set } = api()
