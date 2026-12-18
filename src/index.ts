@@ -43,6 +43,8 @@ export function createApp(now: () => Date = () => new Date(), testModel?: Model)
   })
 
   app.use('/api/*', async (c, next) => {
+    // The panel uses the same URLs for different operators and restaurants.
+    c.header('Cache-Control', 'private, no-store')
     const token = /^Bearer ([^\s]+)$/i.exec(c.req.header('Authorization') ?? '')?.[1]
     const actor = token && demoOperator(token)
     if (!actor) {

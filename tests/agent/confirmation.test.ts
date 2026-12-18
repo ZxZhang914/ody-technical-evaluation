@@ -103,6 +103,25 @@ test('A04 · rejected and expired proposals cannot be executed', async () => {
   expect(await state()).toEqual(before)
 })
 
+test.each(['confirm', 'reject'])('A05 · expiry during a blocked %s rolls back the decision', async decision => {
+  const proposal = await proposeCancellation()
+  const before = await state()
+  const pending = await savedProposals()
+  let now = new Date(Date.parse(proposal.expiresAt) - 1000)
+  // Wait on the target write for confirmation, or on the proposal claim for rejection.
+  const lock = decision === 'confirm'
+    ? sql`lock table orders in share mode`
+    : sql`lock table agent_proposals in share mode`
+  const [response] = await contend(lock, [
+    () => decide(proposal.id, decision, 1, undefined, () => now),
+  ], () => { now = new Date(proposal.expiresAt) })
+  expect(response).toMatchObject({
+    status: 409, data: { code: 'PROPOSAL_CONFLICT', details: { expired: true, status: 'pending', currentVersion: 1 } },
+  })
+  expect(await savedProposals()).toEqual(pending)
+  expect(await state()).toEqual(before)
+})
+
 test.each(['settings', 'order'])('A05 · stale %s confirmation rolls back the proposal claim', async target => {
   const isOrder = target === 'order'
   const proposal = await (isOrder ? proposeCancellation() : proposeSettings())

@@ -47,7 +47,9 @@ const writableSettings = settingsInsertSchema.omit({ restaurantId: true, version
 export const settingsPatch = writableSettings.partial().strict()
   .refine(patch => Object.keys(patch).length > 0, 'Specify at least one setting')
 
-export const textField = z.string().max(2000).refine(value => !value.includes('\0'), 'Invalid text')
+// PostgreSQL text and JSONB cannot represent NUL or unpaired UTF-16 surrogates.
+// Unicode mode treats a valid surrogate pair as one code point.
+export const textField = z.string().max(2000).refine(value => !/[\u0000\uD800-\uDFFF]/u.test(value), 'Invalid text')
 const name = textField.trim().min(1).max(200)
 export const newCustomer = createInsertSchema(customers, { name }).pick({ name: true }).strict()
 export const newItem = createInsertSchema(menuItems, {

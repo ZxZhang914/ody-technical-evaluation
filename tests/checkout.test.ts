@@ -6,6 +6,23 @@ import { resetTestDatabase, withTestDb } from './database'
 
 beforeEach(resetTestDatabase)
 
+test('B01/B05 · reject malformed Unicode before storing text or claiming a retry key', async () => {
+  const { request, getQuote, submit } = api()
+  const quote = await getQuote()
+  const before = await state()
+  const results = [
+    await submit(quote.id, 'unicode', 'note\ud800'),
+    await request('POST', '/customers', { name: 'name\udc00' }),
+    await request('PATCH', '/menu-items/' + ids.pasta, { description: 'bad\0value' }),
+  ]
+  expect(results.map(r => r.status)).toEqual([400, 400, 400])
+  expect(await state()).toEqual(before)
+  const placed = await submit(quote.id, 'unicode', '🍝')
+  expect(placed.status).toBe(201)
+  expect(await submit(quote.id.toUpperCase(), 'unicode', '🍝')).toEqual({ status: 200, data: placed.data })
+  expect((await state()).orders.find(o => o.id === placed.data.orderId)?.note).toBe('🍝')
+})
+
 test('B01 · malformed, unpriced, duplicate, overflowing or unavailable carts leave no quotes', async () => {
   const { request } = api()
   const before = await state()

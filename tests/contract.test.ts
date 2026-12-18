@@ -49,6 +49,9 @@ test('Worker · real HTTP quote, order, replay, action, version conflict and his
       body: JSON.stringify(data),
     })
     expect((await worker.fetch('/api/settings')).status).toBe(401)
+    const settings = await worker.fetch('/api/settings', { headers: { Authorization: 'Bearer demo-olive' } })
+    expect(settings.status).toBe(200)
+    expect(settings.headers.get('cache-control')).toContain('no-store')
     expect(await (await worker.fetch('/openapi.json')).json()).toEqual(published)
     const quoted = await post('/quotes', basket)
     expect(quoted.status).toBe(201)

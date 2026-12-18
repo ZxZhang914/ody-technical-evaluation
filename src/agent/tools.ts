@@ -8,6 +8,7 @@ import { proposeOrderAction, proposeSettings } from './proposals'
 
 const questions = {
   method: 'Do you mean pickup or delivery?',
+  items: 'Which menu item IDs and quantities should I check?',
   order: 'Which order ID should I inspect or change?',
   action: 'Which order action do you want?',
   setting: 'Which setting should change, and what should the new value be?',
@@ -51,9 +52,13 @@ export type ToolCall = {
 export type Observation = ToolCall & { result: Record<string, unknown> }
 
 async function diagnose(ctx: ServiceContext, method: Method, items?: CartItem[]) {
-  const settings = await getSettings(ctx)
-  const menu = await listMenu(ctx)
-  const now = ctx.now()
+  // Both reads must describe one committed state, even if an operator edits the menu mid-call.
+  const { settings, menu, now } = await ctx.db.transaction(async db => {
+    const scoped = { ...ctx, db }
+    const settings = await getSettings(scoped)
+    const now = ctx.now()
+    return { settings, now, menu: await listMenu(scoped) }
+  }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
   const assessment = items
     ? assessCart(settings, method, menu, items, now)
     : orderingBlockers(settings, method, now)
@@ -87,6 +92,8 @@ function clarify(missing: keyof typeof questions) {
 // Observations belong to one authenticated turn. The model never supplies a version,
 // actor, prior state, confirmation flag or the text shown as an execution outcome.
 export function toolSession(ctx: ServiceContext, message: string) {
+  // Only complete identifiers from this turn can ground a tool's target.
+  const mentioned = new Set(message.toLowerCase().match(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/g))
   let settings: Awaited<ReturnType<typeof getSettings>> | undefined
   let order: Awaited<ReturnType<typeof getOrder>> | undefined
   let report: string | undefined
@@ -95,6 +102,7 @@ export function toolSession(ctx: ServiceContext, message: string) {
       case 'request_clarification':
         return clarify(args.missing)
       case 'diagnose_ordering': {
+        if (args.items?.some(item => !mentioned.has(item.menuItemId))) return clarify('items')
         return diagnose(ctx, args.method, args.items)
       }
       case 'get_settings': {
@@ -105,7 +113,7 @@ export function toolSession(ctx: ServiceContext, message: string) {
       }
       case 'get_order': {
         const { orderId } = args
-        if (!message.toLowerCase().includes(orderId)) return clarify('order')
+        if (!mentioned.has(orderId)) return clarify('order')
         order = await getOrder(ctx, orderId)
         const { id, status, version, method, totalCents, allowedActions } = order
         // Project only operational fields. No notes, names, descriptions or customer data.

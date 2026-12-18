@@ -1,0 +1,4 @@
+# Optional live chat and evaluation. Copy to .dev.vars at the repository root.
+# Restart the local Worker after changing these values.
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4.1-mini

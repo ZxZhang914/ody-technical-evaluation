@@ -3,8 +3,10 @@ node_modules/
 .wrangler/
 .env
 .env.*
+!/.env.example
 .dev.var
 .dev.vars*
+!/.dev.vars.example
 *.dump
 *.sqlite*
 *.db
@@ -12,3 +14,7 @@ pgdata/
 dist/
 coverage/
 *.log
+/traces/*
+!/traces/diagnosis.json
+!/traces/confirmed-change.json
+!/traces/clarification-or-failure.json

@@ -1,261 +1,281 @@
-# Odyssey 餐厅订餐后端与 AI 运营助手实施计划
+# Odyssey restaurant ordering backend and AI operations assistant
 
-**第 4 阶段已完成，等待评审。** 每阶段交付后停下等待评审。
+**All five phases are complete and approved.** This document records the original plan, acceptance criteria and results. The [assignment](backend_ai_agent_assignment_odyssey_v2.md) defines the requirements. The goal was to let a reviewer set up a clean database, place an order, inspect its history, review and confirm assistant proposals, and reproduce the tests independently within the assignment's one-to-two-day timebox.
 
-以 [作业原文](backend_ai_agent_assignment_odyssey_v2.md) 为准。目标是在 1–2 个工作日内，让评审者能从干净环境建库、下单、检查历史、验证助手的提案和确认过程，并独立复现测试。以下未勾选项均为计划，实际证据按阶段记录。
+See the [README](README.md) for commands, the [requirements audit](AUDIT.md) for evidence by requirement and the [engineering notes](ENGINEERING.md) for decisions, human direction and time accounting.
 
-## 1. 范围与交付顺序
+## 1. Scope and delivery sequence
 
-按后端 50%、助手 30%、验证 15%、文档 5% 分配优先级。测试跟随功能一起交付。唯一进阶项为 **Concurrent Updates（并发更新）**。设置修改、订单动作和 AI 提案确认均用版本号和原子条件更新实现乐观并发控制，冲突返回 HTTP 409。它能直接解决操作员审阅提案期间数据被他人修改的问题。
+The plan followed the grading weights of 50% for backend correctness, 30% for the assistant, 15% for verification and 5% for setup and documentation. Each phase included tests and a review before work continued.
 
-| 进度 | 阶段与预估工时 | 主要文件或产物 | 本阶段结束前要取得的证据 |
+The selected challenge was **Concurrent Updates**. The same version checks protect settings edits, order actions and proposal confirmations. An atomic conditional write rejects a stale version with HTTP 409. This matters when another operator changes a record while a proposal is under review.
+
+| Phase | Original estimate | Main deliverables | Acceptance criteria |
 | --- | --- | --- | --- |
-| [x] | 1 · 架构、数据与本地环境，1–1.5 h | `package.json`、锁文件、`wrangler.jsonc`、`compose.yaml`、`src/db/`、`drizzle/`、`scripts/` | Worker 实际连库，空库迁移，重复 seed，两店隔离约束，测试库保护 |
-| [x] | 2 · 订餐后端与 API，2.5–3 h | `src/domain/`、`src/services/`、`src/http/`、`contracts/openapi.json` | 十项设置、报价到下单、历史快照、动作、重试、租户隔离、并发冲突均有测试 |
-| [x] | 3 · 助手与人工确认，1.5–2 h | `src/agent/`、提案服务与路由、`tests/agent/`、真实模型评估脚本 | 无密钥跑通脚本化模型与真实工具，检查提案前后数据库。具备凭据时尽早验证真实工具调用 |
-| [x] | 4 · 最小面板与客户端，0.5–1 h | `orval.config.ts`、`web/src/generated/`、`web/src/` | 重新生成客户端可重复，类型检查和构建成功，实际走通设置、订单与聊天确认 |
-| [ ] | 5 · 集成验收与说明，0.5–1 h | `tests/`、`traces/`、`README.md`、`ENGINEERING.md` | 干净环境复跑、契约检查、三份脱敏真实轨迹、英文交付说明及未完成项 |
+| 1. Architecture, data and local environment | 1–1.5 h | `package.json`, lockfile, `wrangler.jsonc`, `compose.yaml`, `src/db/`, `drizzle/`, `scripts/` | Connect the Worker to PostgreSQL, migrate an empty database, repeat the seed, enforce restaurant isolation and guard the test database. |
+| 2. Ordering backend and API | 2.5–3 h | `src/domain/`, `src/services/`, `src/http/`, `contracts/openapi.json` | Test all ten settings, checkout, snapshots, lifecycle actions, retries, isolation and concurrent edits. |
+| 3. Assistant and operator confirmation | 1.5–2 h | `src/agent/`, proposal service and routes, `tests/agent/`, live evaluation script | Run deterministic model calls through the real tools without credentials. Check database state before and after confirmation. Test live calls once credentials are available. |
+| 4. Operations panel and generated client | 0.5–1 h | `orval.config.ts`, `web/src/generated/`, `web/src/` | Reproduce generation, type-check and build the panel, then exercise settings, orders and chat decisions. |
+| 5. Integration review and documentation | 0.5–1 h | `tests/`, `traces/`, `README.md`, `ENGINEERING.md`, `AUDIT.md` | Repeat setup in a clean environment, verify the contract and three sanitized live traces, and document evidence and unfinished work in English. |
 
-总体预算 **6–8.5 小时**，随环境情况调整，逐阶段记录实际耗时。每次交付更新本表及第 8 节，报告功能、重要文件、实际命令与结果、风险及遗留项，等待评审。超时优先缩减界面和可选接口，不省略强制验收。范围限本地、ASAP、欧元、演示令牌。暂不做预约、支付、配送路线、登录、自动拒单、不确定结果恢复或 UI 美化。
+The original planning estimate was **6–8.5 hours**. Sections 9–13 record the actual intervals for each phase. The plan prioritized required checks over optional endpoints or visual polish. Scope was limited to local use, ASAP fulfillment, euro pricing and demo tokens. Scheduled orders, payments, delivery routing, login, automatic rejection and recovery from uncertain outcomes were outside scope.
 
-## 2. 工作区现状与本地运行
+## 2. Initial workspace and local workflow
 
-2026-12-18 初始目录只有题目文件，无 Git 仓库。已在本地 `main` 分支创建第 1 阶段检查点 `4415b40`，未推送。启动和验证命令见 [README.md](README.md)。
+On December 18, 2026, the workspace contained only the assignment and had no Git repository. The first local checkpoint on `main` was `4415b40`.
 
-| 初始环境 | 第 1 阶段处理结果 |
+| Initial environment | Phase 1 result |
 | --- | --- |
-| Ubuntu 24.04 / WSL，Node 18.19.1，npm 9.2.0。pnpm、Wrangler 不在 PATH，发现的 Windows Corepack 无法执行 | 项目本地工具链已验证 [Node 24 LTS](https://nodejs.org/en/about/previous-releases) 24.24.0、pnpm 10.34.10 和 Wrangler 4.176.0，依赖锁文件已生成。[Orval 8](https://github.com/orval-labs/orval) 需要 Node 22.18 或更高版本 |
-| Docker 29.1.3 服务在宿主可达，沙箱内无 socket 权限。缺 Compose 插件，未发现已缓存的 postgres 镜像 | 已用本地 Compose 2.40.3 启动两个 PostgreSQL 17.12 容器，仅监听 127.0.0.1。开发库使用持久卷，测试库使用临时存储 |
-| PostgreSQL 19 的客户端、服务端工具可用，系统集群已停止，5432 无响应 | 保留系统集群原状。另在独立临时容器验证传入两个 PostgreSQL URL 跳过 Compose 的路径 |
-| 当前 shell 未设置开发库、测试库和 OpenAI 密钥 | README 列出外部数据库的环境变量名。忽略本地环境文件、密钥与原始模型日志。只有真实模型调用需要密钥 |
+| Ubuntu 24.04 under WSL, Node 18.19.1 and npm 9.2.0. Neither pnpm nor Wrangler was on the path. The Windows Corepack executable could not run in this environment. | A local toolchain verified [Node 24](https://nodejs.org/en/about/previous-releases) 24.24.0, pnpm 10.34.10 and Wrangler 4.176.0 and produced the lockfile. The project uses Node 24 for compatibility with [Orval 8](https://github.com/orval-labs/orval). |
+| Docker 29.1.3 ran on the host. The sandbox lacked socket access, and the Compose plugin and cached PostgreSQL image were absent. | Compose 2.40.3 started two PostgreSQL 17.12 containers bound to `127.0.0.1`. Development uses a persistent volume and tests use temporary storage. |
+| PostgreSQL 19 tools were installed. The system cluster was stopped and port 5432 was inactive. | The system cluster was left untouched. A separate temporary container verified setup with two supplied PostgreSQL URLs. |
+| The shell had no development database URL, test database URL or OpenAI key. | The README lists the variables. Local environment files, credentials and private logs stay outside Git. Only live model calls require an API key. |
 
-**本地流程**
+### Local workflow
 
-1. `pnpm install --frozen-lockfile` 后执行 [`pnpm run setup`](https://pnpm.io/cli/run)。默认启动 Compose 并等待数据库就绪，建好 `ody_dev` 和 `ody_test`，执行项目内 Drizzle SQL 迁移和确定性 seed。允许通过 `DATABASE_URL` 和 `TEST_DATABASE_URL` 指向预建的独立数据库，跳过容器启动。重复 setup 不清库、不重复插入历史、不覆盖已修改的设置。
-2. 演示店 A、B 各有独立的 token、客户、可售与停售商品、历史订单和事件。固定业务 ID、时间和金额。A 方便直接下单，B 使用不同的时区、跨夜窗口、配送开关和自动接单策略。使用仅供本地演示的两枚固定测试令牌，服务端直接映射店 ID 和操作员标识，不建登录或令牌管理系统。
-3. `pnpm dev:api` 以 Wrangler 本地模式运行 Hono Worker，端口 8787。配置固定兼容日期和 `nodejs_compat`。启动脚本把数据库 URL 传给 `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`，Worker 通过 `env.HYPERDRIVE.connectionString`、`pg.Client` 和 `drizzle-orm/node-postgres` 直连本机 PostgreSQL。按请求建连并释放，事务固定在同一连接。无需部署远程数据库代理。参见 [Cloudflare 本地直连说明](https://developers.cloudflare.com/hyperdrive/configuration/local-development/) 和 [Drizzle 接入示例](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-drivers-and-libraries/drizzle-orm/)。
-4. **先验证运行时。** 在本地 Worker 内实际执行查询和回滚，确认连接、事务和时间转换能工作，再扩展业务。迁移、seed 和大部分 Vitest 用例由 Node 执行。另保留 Worker HTTP 冒烟测试，避免只测到 Node 环境。
-5. `pnpm dev:web` 启动 React + Vite，代理 `/api` 到 Worker。在页面顶部选择演示餐厅，切换时清空本地会话、提案及业务数据。面板提供设置编辑、订单列表与详情、动作、聊天、提案差异及确认和拒绝。菜单、客户、报价和下单可通过 README 的 API 示例操作。
+1. Run `pnpm install --frozen-lockfile` followed by [`pnpm run setup`](https://pnpm.io/cli/run). The default path starts Compose, waits for `ody_dev` and `ody_test`, runs the Drizzle migrations and seeds development data. Supplying both `DATABASE_URL` and `TEST_DATABASE_URL` selects existing separate databases. Repeated setup preserves history and operator edits.
+2. Each restaurant has a token, a customer, available and unavailable items, prior orders and events with fixed IDs, times and amounts. Olive Kitchen is open all day. Luna Night Café has a different timezone, overnight hours, delivery disabled and automatic acceptance. The server maps each public demo token to one restaurant and operator.
+3. `pnpm dev:api` starts the Hono Worker locally on port 8787. Wrangler uses a fixed compatibility date and `nodejs_compat`. The launcher sets `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`. The Worker uses `env.HYPERDRIVE.connectionString`, `pg.Client` and `drizzle-orm/node-postgres` for a direct connection. Each request opens and closes its connection, and each transaction stays on one connection. See [Cloudflare local development](https://developers.cloudflare.com/hyperdrive/configuration/local-development/) and the [Drizzle example](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-drivers-and-libraries/drizzle-orm/).
+4. Verify queries, rollback and timezone conversion in the Worker before extending the business logic. Node runs migrations, seeds and most Vitest cases. HTTP smoke tests also exercise the Worker runtime.
+5. `pnpm dev:web` starts React and Vite and proxies `/api` to the Worker. The panel supports settings, order lists and details, actions, chat, proposed changes and decisions. Switching restaurants clears the local conversation, proposal cards and displayed records. The README covers menu items, customers, quotes and checkout through the API.
 
-## 3. 代码边界与契约
+## 3. Code boundaries and contracts
 
-采用单个 TypeScript 项目和一个 Worker。前端与后端同仓，各自有入口。默认开发库和测试库使用两个 PostgreSQL 容器及不同账号，也可使用已有实例中的两个独立数据库。
+The frontend and backend share a TypeScript repository and have separate entry points. One Worker serves the API. The default databases run in separate containers with separate accounts. Existing PostgreSQL servers can also host the two databases.
 
-| 模块 | 职责 |
+| Module | Responsibility |
 | --- | --- |
-| `src/db/` | Drizzle 表、约束、索引、连接和迁移。用 [drizzle-zod](https://www.npmjs.com/package/drizzle-zod) 从表派生读写 schema。已实测 Drizzle 0.45.4、drizzle-zod 0.8.3、Zod 4、Hono 4 的基础组合 |
-| `src/domain/` | 纯函数处理设置校验、时间窗口、计价、拒单原因和状态迁移。显式传入时钟，业务规则不依赖 HTTP 或模型 |
-| `src/services/` | 接受服务端认证上下文，负责按店查询、事务、重验、幂等和并发控制。确认提案时复用手动操作的同一条事务内写入逻辑 |
-| `src/http/` | Hono 认证、严格输入白名单、响应映射和稳定错误码。用 [Hono Zod OpenAPI](https://hono.dev/examples/zod-openapi) 从同一套路由导出 OpenAPI 3，定义 operationId、Bearer、请求头和错误响应 |
-| `src/agent/` | 真实模型适配器、有限工具注册表、调用循环与可检查结果。工具直接调用服务，模型没有原始数据库连接、通用 HTTP 或确认能力 |
-| `contracts/`、`web/` | `pnpm generate` 离线导出 OpenAPI，再用 Orval 生成 TypeScript 类型和 fetch 客户端。前端复用接口类型，统一处理演示令牌和错误展示 |
+| `src/db/`, `drizzle/` | Define tables, constraints, indexes, connections and migrations. [Drizzle-zod](https://www.npmjs.com/package/drizzle-zod) derives read and write schemas. The tested combination included Drizzle 0.45.4, drizzle-zod 0.8.3, Zod 4 and Hono 4. |
+| `src/domain/` | Evaluate hours, eligibility, prices, rejection reasons and state transitions using explicit inputs and a controllable clock. |
+| `src/services/` | Use the authenticated context for restaurant-specific queries, transactions, revalidation, idempotency and concurrency checks. Confirmed proposals reuse the services for manual changes. |
+| `src/index.ts`, `src/http/` | Authenticate callers, restrict input fields and map responses and errors. [Hono Zod OpenAPI](https://hono.dev/examples/zod-openapi) exports OpenAPI 3 from the routes, including operation IDs, bearer authentication, headers and error responses. |
+| `src/agent/` | Adapt the model API, validate calls against a fixed tool registry, bound execution and return inspectable results. The model has no database connection, general HTTP tool or confirmation tool. |
+| `contracts/`, `web/` | `pnpm generate` exports OpenAPI offline and generates TypeScript types and a fetch client with Orval. The panel shares authentication and error handling across views. |
 
-## 4. 数据库草案
+## 4. Database design
 
-业务主键用 UUID，时间用 `timestamptz`，金额用整型欧分。除餐厅根表外每张表都有 `restaurant_id`。对跨表引用使用带店号的[复合外键](https://www.postgresql.org/docs/current/ddl-constraints.html)，父表提供对应的主键或唯一约束。租户是必传的服务上下文，数据库约束作为第二层保护。
+Business entities use UUIDs, timestamps use `timestamptz` and monetary amounts use integer euro cents. Every table except `restaurants` includes `restaurant_id`. Services require a restaurant context. [Composite foreign keys](https://www.postgresql.org/docs/current/ddl-constraints.html) include the restaurant ID and reference matching primary or unique keys.
 
-| 表 | 关键字段与约束 |
+| Table | Fields and constraints |
 | --- | --- |
-| `restaurants` | 店名、店 ID。演示令牌在服务端映射，每个令牌只对应一家店 |
-| `restaurant_settings` | 每店一行，含第 8 节 S01–S10 十个字段、`version` 和更新时间。周营业表作为固定七天的 JSONB 整体校验与更新 |
-| `menu_items`、`customers` | 商品名、描述、单价、可用性。客户仅需显示名与 ID。停售保留记录，历史订单不依赖实时菜单 |
-| `quotes` | 不可变报价，绑定客户、方式、规范化商品行 JSONB、单价、小计、费用、总计、预计履约时刻、创建时间。商品 ID 在报价和提交时均按店核验 |
-| `order_submissions` | 主键为店 ID 与幂等键，存规范化提交输入，供语义比较。在创建订单的同一事务中占用该键 |
-| `orders` | 客户、报价、提交键、方式、备注、初始计价快照、小计、费用、总计、履约时间、状态、版本、创建时间。按店分别唯一约束报价 ID 与提交键，关联本店报价和提交记录 |
-| `order_items` | 订单、商品、名称快照、单价、数量、行总额。每单每商品一行 |
-| `order_events` | 订单、版本、动作、原状态、新状态、来源、操作者、时间。每单每版本唯一，创建事件从版本 1 开始，按版本顺序返回 |
-| `agent_proposals` | 随机 ID、店、发起人标识、类型、目标、目标预期版本、提案版本、不可变的规范化操作及前后差异、有效期、状态。设置与订单两类目标用判别字段校验 |
+| `restaurants` | Restaurant ID and name. The server maps each demo token to one restaurant. |
+| `restaurant_settings` | One row per restaurant with the ten settings in section 8, a version and an update timestamp. The seven-day JSONB schedule is validated and replaced as a unit. |
+| `menu_items` | Name, description, unit price and availability. Unavailable items retain their records. Historical orders use their own snapshots. |
+| `customers` | Customer ID and display name within the restaurant. |
+| `quotes` | Immutable customer, method, priced item lines in JSONB, subtotal, fee, total, fulfillment time and creation time. Item IDs are checked at quote and submission. |
+| `order_submissions` | Primary key on restaurant and idempotency key. The normalized input is stored in the order creation transaction for comparison on replay. |
+| `orders` | Customer, quote, submission key, method, note, subtotal, fee, total, fulfillment time, status, version and creation time. Quote and submission references are each unique within a restaurant. |
+| `order_items` | One row per item per order. Stores the item reference, name at purchase, unit price, quantity and line total. |
+| `order_events` | Order, version, action, previous and new status, source, operator and time. Creation starts at version 1. Events are unique per order version and returned in version order. |
+| `agent_proposals` | Random ID, restaurant, operator, kind, target, expected target version, proposal version, stored operation and before/after values, expiration and status. The kind determines whether an order ID is required. |
 
-数据库检查非负价格、费用、门槛和备餐时间，数量及版本为正，行金额等于单价乘数量，总额等于小计加费用，自提费用为零。服务端校验跨行合计、JSONB 结构和合法状态动作。订单列表索引覆盖店 ID、创建时间和订单 ID，事件与明细按店和订单查询。
+Database checks enforce nonnegative prices, fees, minimums and preparation times, positive quantities and versions, correct line arithmetic, total equal to subtotal plus fee, and zero pickup fees. Services validate cross-line totals, JSONB structure and legal transitions. The order history index covers restaurant ID, creation time and order ID. Line and event lookups use both restaurant and order IDs.
 
-## 5. HTTP 接口
+## 5. HTTP API
 
-下表省略 `/api` 前缀。每次业务请求都由服务端 Bearer 映射取得店 ID 和操作员标识。没有可供调用方选择的店号参数。所有查询、列表、联表、写入、版本检查和提案确认都限定本店。拒绝额外字段。报价和下单不得传入价格或合计，订单状态与操作者身份只能由服务端确定。
+The table omits the `/api` prefix. The server derives the restaurant and operator from the bearer token. Every query, join, write, version check and proposal decision uses that context. Request bodies reject extra fields. Callers cannot set prices or totals on a cart, assign an order status or select an operator.
 
-| 方法与路径 | 用途和关键输入 |
+| Method and path | Purpose and inputs |
 | --- | --- |
-| `GET /restaurant`、`GET /settings` | 当前店信息与十项设置，返回设置版本 |
-| `PATCH /settings` | `expectedVersion` 和非空 `patch`，只接受设置白名单，合并后完整校验 |
-| `GET /menu-items`、`POST /menu-items`、`PATCH /menu-items/{id}` | 菜单、添加商品、改名/价格/可售状态，用于验证报价失效与历史快照 |
-| `GET /customers`、`POST /customers` | 列出或新建本店客户 |
-| `POST /quotes` | `customerId`、`method`、`items[{menuItemId, quantity}]`，返回报价 ID、逐行计价、费用、总计及预计履约时间 |
-| `POST /orders` | 必填 `Idempotency-Key` 请求头，正文只有 `quoteId` 和可选 `note`。首次创建返回 201，成功重放返回 200 和相同的订单 ID |
-| `GET /orders`、`GET /orders/{id}` | 按创建时间和 ID 稳定排序，可按客户或状态过滤。详情包含快照、版本、可用动作和完整事件历史 |
-| `POST /orders/{id}/actions` | `action` 和 `expectedVersion`，通过状态机执行并返回最新订单 |
-| `POST /agent/chat` | 用户文本，返回答复、结构化结果、脱敏工具记录及可选提案。聊天内容不能触发确认 |
-| `POST /agent/proposals/{id}/confirm`、`POST /agent/proposals/{id}/reject` | 人工确认或放弃，仅接收提案 ID、`expectedVersion` 和调用者认证，禁止携带替换参数 |
+| `GET /restaurant`, `GET /settings` | Read the restaurant or its ten settings and current settings version. |
+| `PATCH /settings` | Supply `expectedVersion` and a nonempty `patch` of writable fields. Validate the complete merged configuration. |
+| `GET /menu-items`, `POST /menu-items`, `PATCH /menu-items/{id}` | List, create or edit menu items. Price, name and availability edits let reviewers check quote revalidation and historical snapshots. |
+| `GET /customers`, `POST /customers` | List or create customers for this restaurant. |
+| `POST /quotes` | Supply `customerId`, `method` and items with `menuItemId` and `quantity`. Receive a quote ID, priced lines, fee, totals and fulfillment time. |
+| `POST /orders` | Send an `Idempotency-Key` header and a body containing `quoteId` and optional `note`. Creation returns 201. A successful replay returns 200 and the same order ID. |
+| `GET /orders`, `GET /orders/{id}` | Sort by creation time and ID and optionally filter by customer or status. Details include snapshots, version, available actions and event history. |
+| `POST /orders/{id}/actions` | Validate `action` and `expectedVersion` against the state machine and return the updated order. |
+| `POST /agent/chat` | Return a message, structured outcome, sanitized tool trace and optional proposal. Chat cannot approve a change. |
+| `POST /agent/proposals/{id}/confirm`, `POST /agent/proposals/{id}/reject` | Authenticate the operator and accept only the proposal ID and `expectedVersion`. Replacement parameters are forbidden. |
 
-错误统一含 `code`、`message` 和可选 `details`。400 表示格式错误，401 表示认证失败，404 对跨店与不存在的资源一致，422 表示业务不允许并附具体原因，409 区分价格、重试、版本与提案冲突。错误详情只暴露本店可见信息。
+Errors include `code`, `message` and optional `details`. Invalid fields return 400 and authentication failures return 401. A missing resource and a resource in another restaurant both return 404. Business rejections return 422 with reasons. Price, retry, version and proposal conflicts return 409 with distinct error codes. Details are limited to data visible to this restaurant.
 
-## 6. 正确性策略与实现约定
+## 6. Correctness policies
 
-### 营业规则及计价
+### Hours and pricing
 
-- 领域函数接收当前设置、菜单、方式、可选购物篮与一次读取的 `now`，输出结构化阻塞原因和计价结果。报价、首次提交与助手诊断复用该函数。拒绝空购物篮、重复商品、非正整数数量、不可用或跨店商品。金额计算检查整数安全范围及数据库上限，拒绝溢出。
-- 先在 UTC 时间线上加备餐分钟，再用 `Intl.DateTimeFormat` 转成餐厅 IANA 时区的星期和本地时分。仅检查履约时刻，允许现在尚未开门但履约时已开门。夏令时切换按真实经过时间计算。
-- 每天为休息日或一个左闭右开的时段。结束早于开始表示跨夜，检查当天窗口和前一天延伸段，覆盖周日到周一。约定结束可写 `24:00`，相同起止无效，全天用 `00:00–24:00`。校验完整周表、时区、金额和备餐时间，失败保留原值与版本。
-- 小计只含商品，达到对应最低小计即可，配送费不能补足差额。自提费用恒为零。无税费、折扣、库存扣减或配送地址校验。报价不锁价，不单设过期时间，每次新提交重算。单个报价最多产生一单。
+- Quotes, initial submissions and assistant diagnoses share the same ordering rules. Inputs include current settings, menu, method, an optional basket for diagnosis and one clock reading. Empty baskets, duplicate items, invalid quantities, unavailable or foreign items and overflowing amounts are rejected.
+- Add preparation minutes to the UTC instant. Use `Intl.DateTimeFormat` to obtain the local weekday and time in the restaurant's IANA timezone. Only the fulfillment instant must fall within opening hours. This allows an order shortly before opening and accounts for elapsed time across daylight saving transitions.
+- Each day is closed or has one window that includes the start and excludes the end. An earlier closing time extends into the following day. Check both today's window and yesterday's extension, including Sunday into Monday. Closing at `24:00` is valid. Equal endpoints are invalid. Use `00:00–24:00` for all day. Invalid changes leave the configuration and version intact.
+- The minimum applies to the item subtotal. A delivery fee cannot make up the difference. Pickup fees are always zero. Taxes, discounts, stock adjustments and delivery address validation are outside scope. Quotes have no expiry, confer no price guarantee and can produce at most one order.
 
-### 下单事务与重试
+### Checkout transaction and retries
 
-1. 认证并严格解析输入，统一 `quoteId` 的大小写，将缺失的备注存为 null，其余文本保留原样。以这两项作为完整提交身份的比较内容，报价已固定客户、方式和商品。键按店隔离，不使用原始 JSON 字符串比较。
-2. 在 PostgreSQL `READ COMMITTED` 事务中对提交键执行 `INSERT ... ON CONFLICT DO NOTHING RETURNING`。未取得键时，**用下一条查询**读取已提交的输入和订单。内容相同立即返回原订单 ID，内容不同返回 `409 IDEMPOTENCY_CONFLICT`。这样即使随后停售、停单或订单已完成，重试结果仍然稳定。依据 [PostgreSQL 事务可见性规则](https://www.postgresql.org/docs/current/transaction-iso.html)。
-3. 首次占键后按店读取报价和客户，先锁定设置，再按商品 ID 固定顺序取相关菜单行的 [`FOR SHARE` 行锁](https://www.postgresql.org/docs/current/explicit-locking.html)。取得锁后取当前时间并重验，防止校验与落库之间的改价、停售或设置更新。事务内不等待模型或用户。
-4. 不再符合资格则返回具体拒绝原因。仍符合资格但总价改变则返回 `409 PRICE_CHANGED`，附原价、新价及重新报价指引，操作方审核新报价后再次提交。总价未变时采用最新有效行明细、费用、履约时间和自动接单设置。
-5. 同一事务写入订单、商品快照和首条事件。不同键并发消费同一报价由唯一约束裁决，失败方返回 `409 QUOTE_ALREADY_USED`。任何失败均回滚本次占键和所有写入。只对成功提交持久化重试身份。
+1. Authenticate and validate the submission. Normalize the quote UUID to lowercase and store a missing note as null. Preserve a supplied note exactly. Compare those two fields on replay because the quote already fixes the customer, method and items. Keys are scoped to a restaurant.
+2. Claim the key with `INSERT ... ON CONFLICT DO NOTHING RETURNING` in a PostgreSQL `READ COMMITTED` transaction. If the key exists, use a **separate statement** to see the committed submission and order under [PostgreSQL visibility rules](https://www.postgresql.org/docs/current/transaction-iso.html). Matching input returns the original ID, even after closure, item withdrawal or order completion. A mismatch returns `409 IDEMPOTENCY_CONFLICT`.
+3. For a new claim, load the restaurant's quote and customer. Lock settings first, then acquire [`FOR SHARE` row locks](https://www.postgresql.org/docs/current/explicit-locking.html) on the selected menu items in ID order. Read the clock after acquiring the locks and revalidate. Menu and settings edits cannot split validation from persistence. No transaction waits for model output or operator review.
+4. Reject an ineligible order with the specific reason. If eligible but the total changed, return `409 PRICE_CHANGED`, both totals and instructions to review a fresh quote. Otherwise use current line details, fee, fulfillment time and auto-accept policy.
+5. Commit the order, line snapshots and creation event with the claim. A unique constraint resolves different keys competing for the same quote. The loser receives `409 QUOTE_ALREADY_USED`. Any failed transaction rolls back all writes including its claim.
 
-### 生命周期与乐观并发
+### Lifecycle and optimistic concurrency
 
-| 当前状态 | 允许的动作与目标 |
+| Current status | Allowed actions and outcomes |
 | --- | --- |
-| 新建 | 根据自动接单设置进入 `pending` 或 `accepted` |
-| `pending` | `accept → accepted`、`reject → rejected`、`cancel → cancelled` |
-| `accepted` | `complete → completed`、`cancel → cancelled` |
-| `rejected`、`cancelled`、`completed` | 终态，无后续动作 |
+| New order | Enter `pending` or `accepted` according to auto-accept. |
+| `pending` | `accept → accepted`, `reject → rejected`, `cancel → cancelled` |
+| `accepted` | `complete → completed`, `cancel → cancelled` |
+| `rejected`, `cancelled`, `completed` | Terminal. No further actions are allowed. |
 
-设置修改和订单动作都要求读取时的 `expectedVersion`。在同一事务内校验、按店和版本条件更新、版本加一，订单额外核对来源状态并写事件。若条件未命中，按店区分不可见资源与 `409 VERSION_CONFLICT`，返回当前版本并要求刷新后重新审核，禁止自动覆盖。即使两人编辑不同设置也会冲突，换取整份配置的一致性。停单和闭店只影响新订单。
+Settings edits and order actions require the observed `expectedVersion`. The conditional update matches the restaurant and version and increments the version once. Order actions also match the source status and append an event in the same transaction. An invisible record returns 404. A stale write returns `409 VERSION_CONFLICT` with the current version and instructions to reload and review. A single settings version protects the full configuration, even when operators edit different fields. Pausing orders or closing the restaurant leaves existing orders manageable.
 
-## 7. 助手、工具与人工确认
+## 7. Assistant tools and operator confirmation
 
-采用支持函数调用的 OpenAI 模型，通过 Worker 的 `fetch` 实现一个轻量适配器。服务端读取 `OPENAI_API_KEY` 和 `OPENAI_MODEL`，不把密钥带入浏览器或工具参数。具体模型 ID 以成功实测记录为准。普通测试仅替换模型返回的调用序列，保留真实的参数校验、工具、服务和数据库。
+A small adapter uses Worker `fetch` for OpenAI function calling. Only the server reads `OPENAI_API_KEY` and `OPENAI_MODEL`. The key stays out of the browser and tool arguments. The live traces identify the tested model. Deterministic assistant tests replace the model's call sequence while retaining argument validation, tools, services and PostgreSQL.
 
-| 工具 | 能力与限制 |
+| Tool | Capability and constraints |
 | --- | --- |
-| `diagnose_ordering(method, items?)` | 读取真实设置、菜单及当地履约时间，检查开关、营业窗口和可售性。有购物篮时额外核验商品和最低小计。缺少购物篮时可说明门槛，不能声称某笔订单未达标 |
-| `get_settings()` | 取当前配置及版本，用于解释或准备变更 |
-| `get_order(orderId)` | 订单 ID 必须出现在本轮消息中。仅返回本店订单 ID、状态、版本、履约方式、总额及可用动作 |
-| `propose_settings_change(patch)` | 以本轮读取版本为准，校验明确指定的字段并生成前后差异。例题仅改配送最低小计至 2000 分和配送费至 350 分 |
-| `propose_order_action(orderId, action)` | 必须先查看同一订单，验证动作合法，生成含订单 ID、原状态和目标状态的提案 |
-| `request_clarification(missing)` | 按缺少的目标、履约方式、动作或数值返回追问。本轮结束，下一轮需提供完整请求 |
-| `report()` | 展示本轮最近一次授权读取的结果，无法提供读取结果时追问 |
+| `diagnose_ordering(method, items?)` | Read settings and menu availability in one snapshot. Check switches, local fulfillment time and item availability. A supplied basket also allows a subtotal check. Without a basket the assistant can report the minimum but cannot claim a particular order fell short. |
+| `get_settings()` | Read the current settings and version for inspection or a proposed change. |
+| `get_order(orderId)` | Require the full ID in the current message. Return only the authorized order's ID, status, version, method, total and allowed actions. |
+| `propose_settings_change(patch)` | Validate the requested fields against the version read during this turn. Return the previous and proposed values. The assignment example changes only the delivery minimum to 2,000 cents and the fee to 350 cents. |
+| `propose_order_action(orderId, action)` | Require prior inspection of the same order and a valid action. Include its ID and the current and proposed statuses. |
+| `request_clarification(missing)` | Ask about the missing target, method, items, action or value. End the turn. The next message must include the complete request. |
+| `report()` | Show the most recent authorized read in this turn, or request clarification if there is no result. |
 
-**权限边界。** 工具只读业务数据或保存待确认提案。服务端持有身份和本轮读取的版本，模型不能选择租户、指定授权人或执行任意 API。缺少明确订单、金额、方式或变更方向时先追问，不能猜测目标。备注和描述等自由文本默认不传给模型，确有需要时作为不可信数据处理，禁止解释成指令。工具参数严格校验。语言理解可能出错，因此面板直接展示后端计算的差异。
+**Permissions.** Tools may read business data or save a pending proposal. The server controls identity and observed versions. The model cannot select a restaurant, designate an approver or call arbitrary APIs. It is instructed to clarify ambiguous targets, amounts, methods and actions. The server checks tool arguments and requires full order and item IDs in the message. Stored notes, descriptions, names and customer details are omitted from model context. The panel displays differences computed by the server so the operator can catch interpretation errors.
 
-**确认流程。** 一次只提出一项操作。服务端保存不可变提案，绑定本店、本令牌、目标和读取版本，10 分钟有效。用户在面板看到具体差异后点确认，或直接调用有认证的确认接口。模型工具列表内没有该入口，聊天中的“确认”或伪造工具消息均无效。确认或拒绝事务按本店、发起人、待处理状态、有效期和提案版本进行原子条件更新，版本加一。确认时在同一事务按提案保存的目标版本调用共享服务。目标过旧则回滚并返回 409，要求重新提案。重复确认和并行拒绝只允许一个操作生效，失败方返回 409。
+**Confirmation.** A turn can propose one operation. The server stores its immutable parameters, owner, restaurant, target, observed version and ten-minute expiry. The operator can confirm in the panel or through an authenticated endpoint. A chat message or forged tool call cannot confirm a proposal. A conditional update checks the restaurant, initiating operator, pending status, expiry and proposal version. The winning decision increments the proposal version. Confirmation also applies the stored operation against the observed target version in the same transaction. Expiry is rechecked after possible lock waits. A stale target rolls back the transaction and returns 409 with instructions to request a new proposal. Repeated or competing decisions cannot execute twice.
 
-**可观察性。** 每轮至多 4 次串行模型请求，每次只允许一个工具，模型总时限 30 秒，检测重复调用。工具失败时停止并返回真实的错误码与已完成步骤，无法确认结果时明确标记未知。由服务端根据工具结果生成操作状态和回执，避免把生成文本当成成功证据。响应提供可展开的工具名、脱敏参数、结果、错误和操作结果，过滤凭据、个人信息及模型内部推理。
+**Execution and evidence.** Each turn permits up to four serial model requests with one tool per step, repeat detection and a 30-second model deadline. A tool failure stops the turn and preserves its error code and completed steps. The server builds outcomes and receipts from validated results. The panel exposes tool names, sanitized arguments, results, errors and decision outcomes. Credentials, private customer fields and model reasoning are excluded. A lost response can still leave the operator uncertain about a write. The panel directs the operator to check the current state.
 
-## 8. 需求到验证清单
+## 8. Requirements and acceptance checks
 
-下列 ID 对应 [原题](backend_ai_agent_assignment_odyssey_v2.md) 的行号与场景。用例名称保留 ID，实际运行并核对证据后才勾选。第 2 阶段验证业务和 HTTP，第 3 阶段复用相关拒单与越权用例验证助手。断言结构化结果、持久化记录和不变量，避免绑定助手的具体措辞。
+Line references point to the [assignment](backend_ai_agent_assignment_odyssey_v2.md). The IDs below identify tests and delivery checks. Phase 2 established HTTP and domain behavior. Phase 3 reused the rejection and authorization cases for the assistant. Tests compare structured outcomes, persisted rows and invariants without relying on exact assistant wording.
 
-| 原题必测场景 | 对应检查项 |
+| Required scenario | Checks |
 | --- | --- |
-| L81 拒单与准确诊断 | S01–S08、B01、A01 |
-| L82 报价后菜单或设置变化 | B02、B03、B06、S09、S10 |
-| L83 重试只产生一单、异参冲突 | B04、B05 |
-| L84 跨店请求与工具越权 | I02、B07、A04 |
-| L85 模糊请求、未确认、精确执行 | A02–A05 |
-| L86 工具失败的真实反馈 | A06 |
-| L63–71 所选并发挑战 | C01、A05 |
+| Line 81. Rejection and accurate diagnosis | S01–S08, B01, A01 |
+| Line 82. Menu or settings change after a quote | B02, B03, B06, S09, S10 |
+| Line 83. One order on retry and a conflict for changed input | B04, B05 |
+| Line 84. Cross-restaurant requests and tools | I02, B07, A04 |
+| Line 85. Ambiguity, unconfirmed proposals and exact execution | A02–A05 |
+| Line 86. Honest tool failure reporting | A06 |
+| Lines 63–71. Concurrent Updates | C01, A05 |
 
-### 环境、数据与契约（L11–19、L73–77、L90–92）
+### Environment, data and contracts (lines 11–19, 73–77 and 90–92)
 
-- [x] I01 · 第 1 阶段。从空库迁移并连续 setup 两次，核对两店不同配置、客户、商品、历史订单、快照与事件数量，验证两枚令牌的唯一映射。
-- [x] I02 · 第 1 阶段。通过本地 Worker 查 PostgreSQL 并回滚测试写入。直接尝试负金额、无效数量、跨店外键和重复事件，数据库应拒绝。
-- [x] I03 · 第 1 阶段已验证，第 5 阶段随 D03 复跑。缺少测试库地址、指向开发库或库名不符合测试约定时，在迁移或清理前退出。测试后检查开发数据未改变。
-- [x] I04 · 已验证 16 个业务操作、认证、幂等头、冲突响应、契约与 Orval 客户端重复生成一致、前端类型检查和构建。
+- [x] I01. Migrate an empty database and run setup twice. Check the two token mappings, distinct settings, customers, menu items, historical orders, snapshots and event counts.
+- [x] I02. Query PostgreSQL through the Worker and roll back a test write. Check that the database rejects negative amounts, invalid quantities, cross-restaurant foreign keys and duplicate events.
+- [x] I03. Refuse a missing or shared test database or an invalid test database name before migration or cleanup. Verify that the development data is unchanged. Repeat in Phase 5 as part of D03.
+- [x] I04. Check 16 business operations, authentication, the idempotency header, conflict responses, reproducible OpenAPI and Orval output, frontend types and the production build.
 
-### 十项设置（L21–36）
+### Ten restaurant settings (lines 21–36)
 
-每项以固定时间和可下单购物篮为基线，单独改变目标设置，检查报价与首次提交的行为，涉及落库时复查订单和历史。
+The tests start with a controlled clock and an eligible basket. They vary the relevant settings, check quotes and first submissions, and inspect stored orders and history where applicable.
 
-| 状态 | ID 与设置字段 | 验收输入和期望 |
+| ID | Field | Acceptance criterion |
 | --- | --- | --- |
-| [x] | S01 `acceptingOrders` | 关闭后两种方式均拒单，已有订单仍可执行合法动作 |
-| [x] | S02 `pickupEnabled` | 仅关自提，配送仍成功 |
-| [x] | S03 `deliveryEnabled` | 仅关配送，自提仍成功 |
-| [x] | S04 `timezone` | 同一 UTC 时刻、同一营业表在两个时区得出不同结果，覆盖夏令时跳时与重复小时 |
-| [x] | S05 `weeklyHours` | 开始时可下单，结束时拒绝。覆盖休息日、全天、跨夜、周日延至周一及跨夜结束边界 |
-| [x] | S06 `preparationMinutes` | 备餐后刚好开门可下单，刚好关门被拒。覆盖零分钟、跨日和提交时重新取时 |
-| [x] | S07 `pickupMinimumCents` | 自提差 1 分拒绝，等于门槛通过，不影响配送 |
-| [x] | S08 `deliveryMinimumCents` | 配送差 1 分拒绝，含费用达标仍拒绝，等于门槛通过，不影响自提 |
-| [x] | S09 `deliveryFeeCents` | 配送加费一次，自提始终为零，快照与合计一致 |
-| [x] | S10 `autoAccept` | 开关分别产生 accepted 和 pending，首条事件一致，历史单不变 |
+| S01 | `acceptingOrders` | Disabling orders blocks both methods while existing orders still accept legal actions. |
+| S02 | `pickupEnabled` | Disabling pickup leaves delivery available. |
+| S03 | `deliveryEnabled` | Disabling delivery leaves pickup available. |
+| S04 | `timezone` | The same instant and hours can produce different decisions in two timezones. Cover the skipped and repeated hours at daylight saving transitions. |
+| S05 | `weeklyHours` | Include opening time and exclude closing time. Cover closed days, all-day service, overnight windows, Sunday into Monday and the exact end of an overnight window. |
+| S06 | `preparationMinutes` | Accept fulfillment exactly at opening and reject it exactly at closing. Cover zero minutes, midnight and a fresh clock reading at submission. |
+| S07 | `pickupMinimumCents` | Reject a pickup subtotal one cent below the minimum and accept equality. Delivery remains unaffected. |
+| S08 | `deliveryMinimumCents` | Reject a delivery subtotal one cent below the minimum even when the fee covers the difference. Accept equality and preserve pickup eligibility. |
+| S09 | `deliveryFeeCents` | Apply the fee once for delivery and zero times for pickup. Check snapshots and totals. |
+| S10 | `autoAccept` | Create accepted or pending orders with matching initial events. Existing order history remains unchanged. |
 
-### 订餐与并发（L38–47、L63–71、L81–84）
+### Ordering and concurrency (lines 38–47, 63–71 and 81–84)
 
-- [x] B01 · 正常多商品整数计价。空单、重复行、零/负/小数数量、整数溢出、伪造价格、未知或停售商品均拒绝，不产生订单或事件。
-- [x] B02 · 报价后改单价或配送费，提交返回新旧价格与审核提示且无订单，重新报价后可下单。停售、关店、调高门槛或切换方式开关后旧报价也要重验。
-- [x] B03 · 成单后更改菜名、单价和配送费，详情及客户历史仍返回原快照。订单小计等于所有行和，合计包含正确费用。
-- [x] B04 · 遍历合法和非法动作、终态及直接写状态。每次成功仅增加一个版本和一个事件，失败不留事件。模拟写明细或事件失败，验证整个事务回滚。
-- [x] B05 · 串行、并行及停单后同键重试都指向同一订单，只有一套明细和一次创建事件。同键改备注或报价返回 409，异店同键互不影响。不同键竞争同一报价只创建一单。
-- [x] B06 · 非法时区、错误周表、负数及合法与非法字段混合 PATCH，复查完整旧设置与原版本。并发改价或更新设置与提交交错时，验证结果对应同一有效状态。
-- [x] B07 · 对每个业务路由测试缺失/无效令牌、A 店令牌配 B 店资源、伪造店号、列表和嵌套引用。检查响应无泄漏且 B 店数据不变。
-- [x] C01 · 进阶项。两条独立连接以相同版本并发修改设置、处理同一订单，各仅一方成功，另一方得到可操作的 409。断言版本只加一、无额外事件，刷新后可重新操作。
+- [x] B01. Price a multi-item basket in integer cents. Reject empty carts, duplicate lines, nonpositive or fractional quantities, overflow, forged prices and unknown or unavailable items without creating orders or events.
+- [x] B02. After a price or delivery fee change, show both totals and require review. Verify that a fresh quote can succeed. Recheck availability, hours, minimums and method switches on submission.
+- [x] B03. After checkout, change the item name, price and delivery fee. Verify that order details retain the original lines, customer history retains the totals and the subtotal and fee reconcile.
+- [x] B04. Exercise valid and invalid actions, terminal states and direct status assignment. Each successful action adds exactly one version and event. A forced event insertion failure rolls back the transaction.
+- [x] B05. Repeat submissions sequentially, concurrently and after ordering is paused. Check one order, one set of lines and one creation event. A changed note or quote under the same key returns 409. Different restaurants can reuse a key. Different keys competing for one quote still produce one order.
+- [x] B06. Verify the full configuration and version after invalid timezones, malformed schedules, negative values and mixed valid and invalid patches. Interleave price or settings edits with checkout to check that the result reflects a consistent state.
+- [x] B07. Exercise missing and invalid tokens, foreign resources, spoofed ownership, lists and nested references. Check responses for disclosure and verify the other restaurant's data remains unchanged.
+- [x] C01. Use separate connections to edit the same settings version or act on the same order version. One writer succeeds and the other receives an actionable 409. Check a single version increment, no extra events and the ability to retry after refreshing.
 
-### 助手与确认（L49–61、L81–88）
+### Assistant and confirmation (lines 49–61 and 81–88)
 
-- [x] A01 · 固定工具序列，分别制造停单、禁用配送、闭店、无可售商品、指定商品停售、未达门槛和多重原因。核对实际工具读取及诊断原因，覆盖无购物篮和正常营业。
-- [x] A02 · “调整最低消费”“取消那一单”等缺目标请求触发澄清。未确认、聊天假确认、伪造工具名、备注或商品描述夹带指令，均不改变业务表。
-- [x] A03 · “配送最低 €20，配送费 €3.50，自提不变”。对比服务端差异、确认前后整行设置和版本，只允许两个目标字段及版本、更新时间改变。
-- [x] A04 · 检查订单后提议取消，确认后仅一条新事件。终态、过期、拒绝、篡改、跨店访问提案或订单均无副作用。检查每个工具与手动接口执行相同权限和规则。
-- [x] A05 · 人工更新抢先于助手确认时返回版本冲突。并行确认、确认与拒绝竞争均不得重复写入。注入事务失败时，业务写入与提案状态、版本一同回滚。
-- [x] A06 · 注入工具错误、模型超时、无效参数与循环调用，断言可见失败原因、调用次数上限和无虚假成功。检查轨迹不含密钥或客户隐私。
+- [x] A01. Script the tool sequence and check real data for paused orders, disabled delivery, closed hours, no available items, one unavailable item, a missed minimum and multiple blockers. Include a healthy restaurant and a diagnosis without a basket.
+- [x] A02. Check that ambiguous requests such as “Change the minimum” and “Cancel that order” lead to clarification. Pending proposals, chat approval attempts, forged tools and instructions in stored free text must leave business data untouched.
+- [x] A03. Request a €20 delivery minimum and a €3.50 fee with pickup unchanged. Compare the proposed values and full settings rows. Only those two fields, the version and the update timestamp may change.
+- [x] A04. Inspect an order and propose cancellation. Check one new event after confirmation. A terminal order, expired or rejected proposal, tampering or foreign order or proposal must have no unauthorized effect. Apply the same permissions and rules as the manual API.
+- [x] A05. Reject stale confirmations after a manual edit. Race two confirmations and a confirmation against a rejection. Verify that a transaction failure or expiry during a lock wait rolls back both business data and the proposal decision.
+- [x] A06. Inject tool errors, provider timeouts, invalid arguments and repeated calls. Check visible failure reasons, call limits, absence of false success and exclusion of credentials and customer details from traces.
 
-### 复现和异步交付（L3–15、L73–101）
+### Reproducibility and asynchronous review (lines 3–15 and 73–101)
 
-- [x] D01 · `pnpm test` 无需模型凭据。Vitest 单测用注入时钟，HTTP 集成用 Hono 请求和真实 PostgreSQL，助手测试只替换模型。测试库独立账号与迁移，按用例重新装载固定数据，文件串行，竞态用独立连接和同步屏障，避免靠睡眠制造时序。
-- [x] D02 · `pnpm eval:live` 仅用专用演示数据和真实模型，确认步骤打印差异并等操作员明确批准。保留 `traces/diagnosis.json`、`traces/confirmed-change.json`、`traces/clarification-or-failure.json`，记录测试模型、脱敏调用、结果及数据库核对。缺凭据时标记未验证，不用脚本化输出替代。
-- [ ] D03 · 按 README 从零运行 setup、启动、API 示例、面板手动验证、测试、生成和构建。检查版本冲突提示、切店清空、提案拒绝与确认。提交迁移、种子、生成产物、锁文件及环境说明，扫描敏感信息。
-- [ ] D04 · 工程说明写明决策、并发取舍、实际耗时、限制与未完成项。开发中保留两例真实的编码助手指导及验证记录，每例给出指令、审查发现、修正和可复现证据。
+- [x] D01. Run `pnpm test` without model credentials. Use injected clocks, Hono requests, PostgreSQL and deterministic model calls. Migrate and reseed a dedicated test database, serialize files and coordinate competing connections with database locks.
+- [x] D02. Run `pnpm eval:live` with seeded fixtures and a real model. Display the proposed change and wait for explicit operator approval. Preserve [diagnosis](traces/diagnosis.json), [confirmed change](traces/confirmed-change.json) and [clarification](traces/clarification-or-failure.json) with the model ID, sanitized calls, outcomes and confirmation evidence. If credentials are unavailable, report the live check as unverified. Deterministic tests never produce these files.
+- [x] D03. Reproduce setup, startup, API examples, panel checks, tests, generation and build from a clean directory. Check conflicts, restaurant switching, rejection and confirmation. Verify migrations, seeds, generated artifacts, lockfile and configuration templates and scan for sensitive information.
+- [x] D04. Document the design, concurrency tradeoffs, time, limitations and unfinished work. Include two examples of human direction and coding-agent verification.
 
-## 9. 第 1 阶段验证记录
+## 9. Phase 1 verification
 
-2026-12-18，实际约 13 分钟，含工具链安装与复验，不计前期规划及评审等待。本机 WSL 使用忽略目录中的 `./.local/pnpm` 调用项目本地工具，其他环境按 README 安装 Node、pnpm 和 Compose。
+**December 18, 2026 · About 13 minutes.** This interval included toolchain installation and repeat checks. It excludes initial planning and time awaiting review. The WSL environment used a local `./.local/pnpm` wrapper in an ignored directory. Reviewers can use the standard tools listed in the README.
 
-- `pnpm dev:api` 实测 `GET /health` 查询开发库并返回 200。测试入口在 workerd 内执行写入回滚，剩余 0 行，并验证时区转换。
-- `pnpm run setup` 重复执行成功。两店共 6 件商品、2 位客户、4 张订单、4 行快照和 7 条事件。另一组全新数据库的业务行逐表一致。测试前后开发库数据摘要相同。
-- `pnpm typecheck`、`pnpm db:check` 均通过，`pnpm db:generate` 未发现迁移差异。当前工作区和干净目录均通过 `pnpm test`，各 3 个文件、15 项测试。干净目录通过锁文件和已缓存的依赖离线安装，不含原项目的环境文件。
-- 复验中发现本机 pnpm 缓存也含测试文件，已将 Vitest 限制为 `tests/**/*.test.ts`，核实最终计数不包含副本。
+- With `pnpm dev:api` running, `GET /health` queried the development database and returned 200. The test entry point rolled back a write in workerd, verified zero remaining rows and checked timezone conversion.
+- Repeated `pnpm run setup` runs succeeded. The two restaurants had six items, two customers, four orders, four snapshot lines and seven events. A second pair of fresh databases produced matching business records. The development data digest was unchanged after tests.
+- `pnpm typecheck` and `pnpm db:check` passed. `pnpm db:generate` found no schema differences. Both the workspace and a clean directory passed 15 tests across three files. The clean installation used the lockfile and cached dependencies offline, without the workspace's environment files.
+- The local pnpm cache also contained test files. Restricting Vitest to `tests/**/*.test.ts` excluded those copies from the count.
 
-第 1 阶段已获批准。原有 15 项测试及测试文件均保留。
+Phase 1 was approved. The original 15 tests were retained. Local checkpoint `4415b40`.
 
-## 10. 第 2 阶段验证记录
+## 10. Phase 2 verification
 
-2026-12-18，实际约 14 分钟，含检查点、实现、测试及文档。第 1 阶段提交前扫描 30 个文件，未发现本地凭据、环境文件、工具链或数据库运行数据。只纳入 Drizzle 的迁移与必要元数据。
+**December 18, 2026 · About 14 minutes.** The interval covered the preceding checkpoint, implementation, tests and documentation. A scan of 30 files before the Phase 1 commit found no credentials, local environment files, toolchain binaries or database runtime data. The database artifacts comprised the SQL migration and its Drizzle metadata.
 
-- Hono 已覆盖 13 个业务操作。HTTP 请求仅通过服务端演示令牌映射选择餐厅。报价和提交共享营业判断与计价，单个购物篮最多 100 个不同菜品。状态机、设置校验和版本检查可供后续工具复用。
-- 两条连接分别发出请求，第三条连接持锁并确认 PostgreSQL 已观测到等待中的写操作，然后释放。订单和设置各只有一次更新成功，失败方收到包含当前版本和刷新指引的 409。相同请求重放只产生一单。未提交的菜单或设置修改也会在下单前重新核实。
-- 强制最后一步事件写入失败，独立连接比对事务前后业务表，验证没有遗留提交键、订单、明细或状态变化。拒绝越权请求后同样检查两店持久化状态。
-- 一项新增用例起初错误地认为含费总额不变就能下单。复查发现小计 1450 分低于 1500 分门槛。保留 422 断言，随后在测试中把门槛改为 1450 分，验证按最新明细成单且原报价不变。
-- 最终 `pnpm test` 通过 9 个文件的 62 项测试，其中新增 47 项。开发库测试前后的业务数据摘要一致。并发和 Worker 契约两组共 9 项连续三轮通过。真实 Worker 并行验证下单、订单动作、设置更新，README 示例在隔离库执行成功。
-- `pnpm typecheck`、`pnpm db:check`、`git diff --check` 通过。多次运行 `pnpm openapi` 产生相同文件，且与 Worker 的 `/openapi.json` 一致。
+- Hono exposed 13 business operations. The server selected the restaurant from the demo token. Quotes and submissions shared eligibility and pricing rules, with a limit of 100 distinct items per basket. The state machine, settings validation and version checks were reusable by assistant tools.
+- Two connections issued requests while a third held a lock. The test verified that PostgreSQL saw both waiting writers before releasing the lock. For both settings and order edits, one request succeeded and the other received 409 with a current version and refresh instructions. Replays produced one order. Checkout waited for uncommitted menu and settings edits and rechecked the committed result.
+- A forced failure on the final event insert left no submission claim, order, line or status change. An independent connection compared business tables before and after the transaction. The isolation checks also verified both restaurants' stored data after unauthorized requests.
+- An early test incorrectly expected an unchanged total to guarantee eligibility. The new subtotal was 1,450 cents, below the 1,500-cent minimum. The revised case checks for 422, lowers the minimum to 1,450 and verifies that checkout uses current details while preserving the original quote.
+- All 62 tests across nine files passed, including 47 new cases. The development data digest was unchanged. Nine concurrency and Worker contract cases passed three consecutive runs. Concurrent Worker requests covered checkout, order actions and settings updates. The README example succeeded against an isolated database.
+- `pnpm typecheck`, `pnpm db:check` and `git diff --check` passed. Repeated `pnpm openapi` runs produced identical files matching the Worker's `/openapi.json`.
 
-第 2 阶段已获批准。本地检查点为 `cb58492`，未推送。
+Phase 2 was approved. Local checkpoint `cb58492`.
 
-## 11. 第 3 阶段验证记录
+## 11. Phase 3 verification
 
-2026-12-18，实际约 15 分钟，含第 2 阶段复验、检查点、开发、测试和文档。真实模型实测时间另计。
+**December 18, 2026 · About 19 minutes.** The initial 15 minutes included Phase 2 verification, its checkpoint, implementation, tests and documentation. Follow-up checks took about two minutes each for quota handling and live evaluation.
 
-- 提交检查点前运行原有 62 项测试，全部通过。首轮新增 29 项，`pnpm test` 通过 13 个文件的 91 项测试。测试前后开发库数据摘要一致。
-- 实际请求遇到额度错误后，增加 4 项 HTTP 429 错误码及账户信息脱敏测试。重新执行 `pnpm test`，13 个文件的 95 项测试全部通过，耗时 24.40 秒。补充诊断和回归约 2 分钟。
-- `src/agent/` 仅提供读取、诊断、澄清、报告和待确认提案。服务端从已授权的读取结果绑定目标版本。工具和对话均不能批准提案。备注、描述、名称和客户信息不进入模型上下文或轨迹。
-- `src/services/confirmation.ts` 由独立的认证路由调用。用真实 PostgreSQL 验证了未确认时业务表不变、仅变更提案字段、跨店拒绝、过期、目标版本过旧和写历史失败时整笔回滚。并发确认、确认与拒绝、人工修改与确认竞争时均只有一次提交成功。workerd 中也验证了两次并行 HTTP 确认。
-- `pnpm typecheck`、`pnpm db:check`、`git diff --check` 通过。重新生成的契约哈希不变。运行中的本地 Worker 健康检查返回 200，`/openapi.json` 与生成文件一致，保留原有 13 个操作并新增 3 个。
-- 恢复 API 额度后，`gpt-4.1-mini` 首次把下单诊断当成设置查看，评估脚本检测到 `inspected` 与预期 `diagnosed` 不符。明确区分诊断工具和查看工具的用途后，`pnpm typecheck` 通过，`pnpm test` 再次通过 95 项，耗时 23.27 秒。
-- D02 实测。重新运行 `pnpm eval:live`，诊断工具识别配送禁用与履约时闭店。未指明最低消费类型时，模型追问自提还是配送。操作员明确批准提案后，确认接口仅将配送最低消费从 €15 调至 €20，配送费从 €2.50 调至 €3.50。设置版本从 1 升至 2，自提及其余业务字段保持不变。三份脱敏轨迹均已写入 `traces/`，脚本退出码为 0。本轮实测、复验与记录约 2 分钟。
+- The previous 62 tests passed before the checkpoint. Adding 29 tests brought the first run to 91 passing cases in 13 files. The development data digest was unchanged.
+- A live quota error led to four tests covering HTTP 429 codes and redaction of account details. All 95 tests passed in 24.40 seconds.
+- The assistant could read, diagnose, clarify, report or save a pending proposal. The server bound target versions to authorized reads. Neither tools nor chat could approve a proposal. Stored notes, descriptions, names and customer details stayed out of model context and traces.
+- Separate authenticated routes invoked `src/services/confirmation.ts`. PostgreSQL checks covered no business changes before approval, exact changes afterward, cross-restaurant denial, expiry, stale versions and rollback after a history write failed. Two confirmations, confirmation against rejection, and manual editing against confirmation each produced one winner. Two concurrent HTTP confirmations also ran in workerd.
+- Type checking, Drizzle checks and Git whitespace checks passed. Regeneration preserved the contract hash. The Worker returned 200 for health and served the matching contract with the original 13 operations and three new ones.
+- Once API quota was available, `gpt-4.1-mini` initially inspected settings for a delivery diagnosis. The evaluator caught the unexpected `inspected` outcome. The coding agent clarified when to diagnose and when to inspect. Type checking passed and all 95 tests passed again in 23.27 seconds.
+- The next `pnpm eval:live` run identified disabled delivery and closure at the fulfillment time. The model asked whether an ambiguous minimum applied to pickup or delivery. After explicit operator approval, Olive's delivery minimum changed from €15 to €20 and its fee from €2.50 to €3.50. The settings version advanced from 1 to 2. Pickup and all other business fields stayed unchanged. The script wrote the three sanitized traces and exited with code 0.
 
-第 3 阶段已获批准。本地检查点为 `bfbed8b`，包含 95 项测试和三份真实模型脱敏轨迹，未推送。
+Phase 3 was approved. Local checkpoint `bfbed8b` contains the 95 tests and the three live traces.
 
-## 12. 第 4 阶段验证记录
+## 12. Phase 4 verification
 
-2026-12-18，经过约 17 分钟，含约 10 分钟提案有效期内的授权等待和并行验证。未修改后端、既有测试、API 契约或三份第 3 阶段轨迹。
+**December 18, 2026 · About 17 minutes for the initial work.** This includes about ten minutes during which the operator's decision was pending and other checks ran in parallel. The backend, existing tests, API contract and Phase 3 traces remained unchanged.
 
-- 在隔离 PostgreSQL 上启动本地 Worker 和 Vite，通过 Chromium 操作页面。十项设置同时提交后逐字段核对，覆盖跨午夜和休息日。无效时区返回 400 且设置未变，外部更新后旧版本提交返回 409，重新加载后显示最新值。
-- 验证订单商品快照、复制完整 ID、接单和历史新增，终态订单无操作按钮。切店后另一家店的数据和待确认卡片消失，跨店订单详情返回 404，助手读取同一订单也返回 `NOT_FOUND`。
-- 真实模型从面板诊断出配送禁用和履约时闭店。通过快进浏览器时钟检查到期提示，验证确认按钮消失。用浏览器拦截请求模拟连接失败，快速重复点击保存和发送各仅发出一次请求。
-- `gpt-4.1-mini` 生成配送变更提案后，浏览器核对原值、新值和持久化状态。两份同版本的 Olive 提案未获人工授权，在有效期内均未执行。第 3 阶段已有用户批准并成功执行的真实轨迹。
-- 单独用 `tests/agent/worker.ts` 固定模型调用，保留实际 Hono 路由、鉴权、PostgreSQL 和浏览器按钮操作。Luna 提案拒绝返回 200 且设置不变。两份版本 1 的提案依次确认，第一次返回 200 并重新读取版本 2，配送费从 €4 调到 €3.50。第二次返回 409，版本及持久化字段均未再次变化。
-- `pnpm generate` 重跑后契约和 Orval 客户端哈希相同。`pnpm typecheck`、`pnpm build:web` 和 `git diff --check` 通过。`pnpm test` 通过 13 个文件的 95 项测试，耗时 24.36 秒。浏览器检查独立运行，未计入 Vitest。构建产物扫描未发现本地密钥。切回普通开发 Worker 后只读验证面板和健康检查。
+- Chromium exercised the panel against Vite, the local Worker and isolated PostgreSQL. A single save changed all ten settings, including overnight hours and closed days. Each field was checked. An invalid timezone returned 400 and preserved the settings. A stale save after an external update returned 409. Reloading showed the latest values.
+- Order checks covered item snapshots, copying the full ID, acceptance and an appended history event. Terminal orders had no action buttons. Switching restaurants removed the previous restaurant's data and pending cards. A foreign order returned 404 over HTTP and `NOT_FOUND` through the assistant.
+- A live panel diagnosis identified disabled delivery and closure at fulfillment. Advancing the browser clock triggered the expiry message and removed confirmation controls. Browser interception simulated a connection failure. Rapid double clicks on Save and Send issued one request each.
+- The browser checks compared the proposed changes from `gpt-4.1-mini` with the original values and persisted state. Two Olive proposals against the same version received no operator approval and neither executed during its lifetime. Phase 3 already contained a live example of an approved operation.
+- A separate run used deterministic calls from `tests/agent/worker.ts` with real Hono routes, authentication, PostgreSQL and browser controls. Rejecting a Luna proposal returned 200 and preserved settings. Two proposals targeted version 1. The first confirmation returned 200 and a fresh read showed version 2 with the delivery fee reduced from €4 to €3.50. The second returned 409 with no further change.
+- Repeating `pnpm generate` preserved the OpenAPI and Orval file hashes. Type checking, the production build and Git whitespace checks passed. Vitest passed 95 tests in 13 files in 24.36 seconds. Browser checks ran separately. The build scan found no local secrets. Read-only checks verified the panel and health endpoint after restoring the regular development Worker.
 
-### 补充浏览器复验
+### Additional browser verification
 
-2026-12-18，使用独立端口、隔离 PostgreSQL 和真实模型，以中文从面板发送请求。操作员审核并批准本轮三份具体提案后，在浏览器依次点击确认，并通过 SQL 复核结果。七项场景均通过。
+On December 18, the coding agent ran seven additional scenarios using separate ports, isolated PostgreSQL, a live model and Chinese-language requests in the panel. The operator reviewed and authorized three specific proposals for this run. The coding agent exercised the confirmation buttons and checked the results with SQL.
 
-- 两店互查订单均返回 404。手动将 Olive 配送最低消费从 €15 调到 €18，Luna 仍为 €22。模型诊断 Luna 配送关闭，且预计履约时尚未营业。
-- Olive 提案生成后设置仍为 €18。确认后页面重新显示 €20，设置版本为 3，其余业务字段不变。
-- Luna 提案拟从 €22 改为 €26。先手动改为 €24，再确认旧提案，返回 409 `VERSION_CONFLICT`。设置保持 €24、版本 2，提案仍为 pending、版本 1。
-- Olive 订单尾号 000041 确认取消后由 pending 变为 cancelled，新增一条来源为 agent 的取消事件，快照未变，可用动作清空。
+1. Both restaurants received 404 when requesting the other's order.
+2. Manually increasing Olive's delivery minimum from €15 to €18 left Luna's at €22.
+3. Diagnosis identified disabled delivery at Luna and a fulfillment time before opening.
+4. Generating Olive's proposal left the persisted minimum at €18.
+5. Confirming it displayed €20 and version 3. The remaining business fields were unchanged.
+6. Luna's proposal would have changed €22 to €26. A manual change to €24 came first. Confirmation returned `409 VERSION_CONFLICT`. The minimum remained €24 at version 2, and the proposal remained pending at version 1.
+7. Confirming cancellation of Olive's order ending in `000041` changed its status from pending to cancelled, added one agent cancellation event, preserved the snapshots and removed further actions.
 
-**评审点** 第 4 阶段停下等待评审，尚未开始第 5 阶段。
+The reviewer confirmed that all seven scenarios passed and approved Phase 4. Local verification script and screenshot timestamps suggest roughly two additional minutes for this run. Local checkpoint `f2c1d2a`.
+
+## 13. Phase 5 verification
+
+**December 18, 2026 · About 13 minutes.** The interval included the Phase 4 checkpoint, independent review, regression tests, two clean installations and documentation.
+
+- After reviewing the assignment, plan, README, code and tests, the coding agent created the Phase 4 checkpoint. The original 95 tests passed. Further checks reproduced decisions completing after expiry during lock waits, inconsistent diagnosis reads, invented item IDs, partial order ID matches and malformed Unicode causing a 500 or silent data changes. The fixes added five tests. Authenticated responses also disable caching.
+- The first clean installation downloaded 287 packages into an empty store. The default ports were occupied, so an isolated Compose project used 56432 and 56433 with the two-URL setup path. Two pairs of empty databases underwent repeated setup. The ten development tables had identical contents across installations and remained unchanged after tests. The second installation used only the submission files and the dependency cache.
+- Both complete runs passed 100 tests across 13 files without model credentials. The last run took 30.67 seconds. Separate runs passed all 20 concurrency and confirmation cases, 37 assistant cases and one Worker smoke test. These counts overlap the full suite. Type checking, migration checks, OpenAPI export, Orval generation and the frontend build passed. The generated contract and client matched the repository byte for byte.
+- A local Worker and Vite served the README example, Orval retries and Chromium checks. Delayed responses from the previous restaurant did not restore its settings or proposals after a switch. A deterministic test Worker generated proposals. The regular Worker handled rejection, confirmation and stale-version conflicts. Offline replay of the Phase 3 tool calls reproduced the recorded results without making paid calls or changing the trace files.
+- The final audit covered the environment templates, Git history, candidate paths, local logs and built assets. The reviewer approved Phase 5 based on the verification report. See [AUDIT.md](AUDIT.md) for individual findings.
+
+### Time accounting
+
+The first four phases account for approximately 65 minutes. Phase 5 brings the sum of the recorded intervals to **about 78 minutes**, including the overlapping authorization wait in Phase 4. The estimates exclude initial planning, gaps between reviews and subsequent submission preparation. Human effort was not timed separately. The records do not establish total human hours. See [ENGINEERING.md](ENGINEERING.md) for the breakdown and the distinction between human review and coding-agent work.

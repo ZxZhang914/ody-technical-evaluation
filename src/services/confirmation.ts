@@ -6,6 +6,11 @@ import { changeSettings } from './catalog'
 import type { ServiceContext } from './context'
 import { applyAction } from './orders'
 
+function expiredProposal(currentVersion: number): never {
+  throw new DomainError('PROPOSAL_CONFLICT', 'This proposal expired. Request a new proposal.',
+    { currentVersion, status: 'pending', expired: true })
+}
+
 // This entry point is exclusively for authenticated operator routes. No tool invokes it.
 export function decideProposal(
   ctx: ServiceContext, id: string, expectedVersion: number, decision: 'confirmed' | 'rejected',
@@ -28,12 +33,14 @@ export function decideProposal(
     if (!proposal) {
       const [current] = await db.select().from(proposals).where(owned)
       if (!current) notFound('Proposal')
-      const expired = current.status === 'pending' && current.expiresAt <= now
-      throw new DomainError('PROPOSAL_CONFLICT',
-        expired ? 'This proposal expired. Request a new proposal.' : 'The proposal changed. Review its current status.',
-        { currentVersion: current.version, status: current.status, expired })
+      if (current.status === 'pending' && current.expiresAt <= ctx.now()) expiredProposal(current.version)
+      throw new DomainError('PROPOSAL_CONFLICT', 'The proposal changed. Review its current status.',
+        { currentVersion: current.version, status: current.status, expired: false })
     }
 
+    // Either the claim or a later target write may have waited on a lock. Recheck
+    // before returning from the transaction, while all writes can still roll back.
+    if (proposal.expiresAt <= ctx.now()) expiredProposal(expectedVersion)
     const receipt = { proposalId: id, status: decision, version: proposal.version }
     if (decision === 'rejected') return receipt
 
@@ -44,6 +51,7 @@ export function decideProposal(
       const result = operation.kind === 'settings'
         ? await changeSettings(scoped, proposal.targetVersion, operation.patch)
         : await applyAction(scoped, proposal.orderId!, operation.action, proposal.targetVersion, 'agent')
+      if (proposal.expiresAt <= ctx.now()) expiredProposal(expectedVersion)
       return { ...receipt, resourceVersion: result.version }
     } catch (error) {
       if (error instanceof DomainError && error.code === 'VERSION_CONFLICT') {
